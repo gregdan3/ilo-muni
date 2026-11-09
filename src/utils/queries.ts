@@ -32,12 +32,12 @@ ORDER BY
 export const WILDCARD_QUERY = `SELECT
   t.text AS term
 FROM
-  term t
-  JOIN yearly yr ON t.id = yr.term_id
+  yearly yr
+  CROSS JOIN term t ON t.id = yr.term_id
 WHERE
-  t.len = ?
+  yr.day = 0
+  AND t.len = ?
   AND yr.attr = ?
-  AND yr.day = 0
   AND t.text GLOB ?
 ORDER BY
   yr.hits DESC
