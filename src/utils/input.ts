@@ -198,13 +198,19 @@ function parseTerms(query: string): Term[] {
 }
 
 function cleanQuery(input: string): string {
-  input = input.trim();
-  input = input.toLowerCase();
   // NOTE: used to remove consecutive duplicates, but stopped
   // because it would destroy attributes
   // NOTE: UCSUR text is not reduced without the Unicode flag (intended)
   // text = text.replace(/(.)\1+/g, "$1");
-  return input;
+  return input
+    .trim()
+    .split(" ")
+    .map((word) =>
+      /^[A-Z][^A-Z]*$/.test(word)
+        ? word[0].toUpperCase() + word.slice(1).toLowerCase()
+        : word.toLowerCase(),
+    )
+    .join(" ");
 }
 
 function parseQuery(input: string): Query {

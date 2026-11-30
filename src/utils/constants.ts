@@ -20,10 +20,10 @@ export const TOKEN_DELIMS_RE = new RegExp(
 
 // TODO: make underscore marking more exact
 
-export const TOKEN_RE = new RegExp(`^([a-z0-9*]+|[${ucsurRanges}])$`, "u");
+export const TOKEN_RE = new RegExp(`^([a-zA-Z0-9*]+|[${ucsurRanges}])$`, "u");
 
 export const TERM_RE = new RegExp(
-  `^[a-z0-9* ${ucsurRanges}]+(?:_(ALL|START|END|FULL|LONG)|_[0-9])?$`,
+  `^[a-zA-Z0-9* ${ucsurRanges}]+(?:_(ALL|START|END|FULL|LONG)|_[0-9])?$`,
   "u",
 );
 export const UCSUR_RE = new RegExp(`^[${ucsurRanges}]$`, "u");
