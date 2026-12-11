@@ -116,6 +116,17 @@ const cumulativeScale: ScalerFn = (
   });
 };
 
+const cumulativeRelativeScale: ScalerFn = (
+  rows: Row[],
+  totals: Row[],
+  key: Field,
+): Row[] =>
+  relativeScale(
+    cumulativeScale(rows, totals, key),
+    cumulativeScale(totals, totals, key),
+    key,
+  );
+
 const normalizedCumulativeScale: ScalerFn = (
   rows: Row[],
   totals: Row[],
@@ -182,6 +193,7 @@ export const scaleFunctions: {
   relderiv1: relativeDerivativeScale,
   relderiv2: relativeSecondDerivativeScale,
   cmsum: cumulativeScale,
+  cmrel: cumulativeRelativeScale,
   logcm: cumulativeScale,
   normcm: normalizedCumulativeScale,
   entropy: absoluteEntropyScale,

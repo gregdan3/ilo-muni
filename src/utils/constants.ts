@@ -241,6 +241,15 @@ export const SCALES = {
     axisNums: "int",
     tooltipNums: "raw",
   },
+  cmrel: {
+    label: "Cml. Relative",
+    category: "simple",
+    smoothable: false,
+    sums: true,
+    axis: "linear",
+    axisNums: "percent",
+    tooltipNums: "longPercent",
+  },
   logabs: {
     label: "Abs. Log",
     category: "useful",
