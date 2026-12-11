@@ -19,24 +19,8 @@ import { BASE_URL } from "@utils/constants";
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, height=device-height, user-scalable=yes, initial-scale=1.0"
-    />
-    <meta name="date" content="2024-08-10" />
-    <meta property="og:title" content={title} />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://ilo.muni.la/" />
-    <meta property="og:image" content=`${BASE_URL}/ilo-muni.png` />
-    <meta property="og:locale" content="en_US" />
-    <meta property="og:site_name" content="ilo Muni" />
-    <meta
-      property="og:description"
-      content="Watch toki pona grow and change- now with graphs!"
-    />
-
     <title>{title}</title>
+    <link rel="canonical" href="https://ilo.muni.la/" />
     <link rel="icon" type="image/svg+xml" href=`${BASE_URL}/favicon.svg` />
     <link rel="icon" type="image/x-icon" href=`${BASE_URL}/favicon.ico` />
     <link
@@ -51,6 +35,28 @@ import { BASE_URL } from "@utils/constants";
       sizes="16x16"
       href=`${BASE_URL}/favicon-16x16.png`
     />
+
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, height=device-height, user-scalable=yes, initial-scale=1.0"
+    />
+    <!-- <meta name="date" content="2024-08-10" /> -->
+    <meta
+      name="description"
+      content="Watch toki pona grow and change- now with graphs!"
+    />
+    <meta property="og:title" content={title} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://ilo.muni.la/" />
+    <meta property="og:image" content=`${BASE_URL}/ilo-muni.png` />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="ilo Muni" />
+    <meta
+      property="og:description"
+      content="Watch toki pona grow and change- now with graphs!"
+    />
+
     <meta
       name="theme-color"
       media="(prefers-color-scheme: light)"
@@ -61,6 +67,17 @@ import { BASE_URL } from "@utils/constants";
       media="(prefers-color-scheme: dark)"
       content="#333333"
     />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "ilo Muni",
+        "alternateName": "ilo Muni pi mute nimi",
+        "url": "https://ilo.muni.la/",
+        "description": "An interactive Toki Pona word-frequency tool that graphs vocabulary usage over time."
+      }
+    </script>
 
     <script
       data-goatcounter="https://ilo-muni.goatcounter.com/count"
