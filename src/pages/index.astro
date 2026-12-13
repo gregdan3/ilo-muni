@@ -23,19 +23,10 @@ const frontmatter = { title: "ilo Muni" };
   import { truncateLabel } from "@utils/other.ts";
   import { fetchElems } from "@utils/ui.ts";
   import { countQuery } from "@utils/analytics.ts";
+  import { getPageParams } from "@utils/controller";
 
   const els = {
     usageCanvas: ["usage", HTMLCanvasElement],
-    searchBox: ["searchBox", HTMLInputElement],
-
-    scaleDropdown: ["scaleDropdown", HTMLSelectElement],
-    unitDropdown: ["unitDropdown", HTMLSelectElement],
-    fieldDropdown: ["fieldDropdown", HTMLSelectElement],
-    smootherDropdown: ["smootherDropdown", HTMLSelectElement],
-    smoothingDropdown: ["smoothingDropdown", HTMLSelectElement],
-
-    startDropdown: ["startDropdown", HTMLSelectElement],
-    endDropdown: ["endDropdown", HTMLSelectElement],
 
     loader: ["usageLoader", HTMLSpanElement],
     errorer: ["usageErrorer", HTMLSpanElement],
@@ -110,16 +101,9 @@ const frontmatter = { title: "ilo Muni" };
     const query = graphable.map((q) => q.repr).join(", ");
 
     // some params get changed by the query itself
-    let usedParams: Params = {
-      query,
-      scale: $.scaleDropdown.value as Scale,
-      field: $.fieldDropdown.value as Field,
-      smoother: $.smootherDropdown.value as Smoother,
-      smoothing: Number($.smoothingDropdown.value),
-      start: Number($.startDropdown.value),
-      end: Number($.endDropdown.value),
-      unit: $.unitDropdown.value as UnitTime,
-    };
+    // this mutates the UI's params, so fetch them again
+    let usedParams = getPageParams();
+    usedParams.query = query; // may be mutated independently
 
     if (graphable.length > 0) {
       toURLParams(usedParams);
