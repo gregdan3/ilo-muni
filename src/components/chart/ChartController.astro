@@ -6,10 +6,10 @@ export interface ControllerConfig {
 const { chartId, controllerId } = Astro.props as ControllerConfig;
 
 import CopyURLButton from "@components/CopyURLButton.astro";
-import CopyImageButton from "@components/CopyImageButton.astro";
 import DownloadImageButton from "@components/DownloadImageButton.astro";
 import IntDropdown from "@components/IntDropdown.astro";
 import CategorizedDropdown from "@components/CategorizedDropdown.astro";
+import OptionSelector from "@components/OptionSelector.astro";
 import EpochRangePicker from "@components/EpochRangePicker.astro";
 import IconButton from "@components/IconButton.astro";
 import InfoModal from "@components/InfoModal.astro";
@@ -20,15 +20,17 @@ import {
   EARLIEST_YEAR,
   FIELDS,
   LATEST_YEAR,
-  SCALES,
+  FUNCS,
   SMOOTHERS,
   SMOOTHINGS,
   UNIT_TIMES,
-  defaultScale,
+  STYLE_OPTIONS,
   defaultSmoother,
   defaultSmoothing,
   defaultField,
   defaultUnit,
+  defaultFuncs,
+  defaultYear,
 } from "@utils/constants";
 ---
 
@@ -37,88 +39,196 @@ import {
     id={controllerId}
     onsubmit="return false;"
     autocomplete="off"
-    style="display: inline;"
+    class="controller-form"
   >
-    <div>
-      <input type="text" id="searchBox" class="searchBox" spellcheck="false" />
+    <div class="search-row">
+      <div class="search-group">
+        <label for="searchBox" class="search-icon-addon">
+          <Icon name="mingcute:search-line" class="search-addon-icon" />
+        </label>
+        <input
+          type="text"
+          id="searchBox"
+          class="searchBox"
+          spellcheck="false"
+        />
+        <IconButton
+          id="sampleQueryButton"
+          icon="mingcute:random-line"
+          class="search-addon-btn"
+          iconClass="search-addon-icon"
+        />
+        <InfoModal>
+          <Icon
+            name="mingcute:question-line"
+            slot="button"
+            class="search-addon-icon"
+          />
+          <Help />
+        </InfoModal>
+      </div>
     </div>
 
-    <CategorizedDropdown
-      id="scaleDropdown"
-      options={SCALES}
-      selected={defaultScale}
-    />
+    <div class="controls-row">
+      <OptionSelector
+        id="funcSelector"
+        options={FUNCS}
+        selected={defaultFuncs}
+        exclusive={false}
+      />
 
-    <CategorizedDropdown
-      id="fieldDropdown"
-      options={FIELDS}
-      selected={defaultField}
-    />
+      <OptionSelector
+        id="fieldSelector"
+        options={FIELDS}
+        selected={[defaultField]}
+        exclusive={true}
+      />
 
-    <CategorizedDropdown
-      id="unitDropdown"
-      options={UNIT_TIMES}
-      selected={defaultUnit}
-    />
+      <OptionSelector
+        id="unitSelector"
+        options={UNIT_TIMES}
+        selected={[defaultUnit]}
+        exclusive={true}
+      />
 
-    <IntDropdown
-      id="smoothingDropdown"
-      options={SMOOTHINGS}
-      selected={defaultSmoothing}
-      pluralText=" smoothing"
-      style="nodisplay"
-    />
+      <OptionSelector
+        id="styleSelector"
+        options={STYLE_OPTIONS}
+        selected={["line"]}
+        exclusive={true}
+      />
+    </div>
 
-    <CategorizedDropdown
-      id="smootherDropdown"
-      options={SMOOTHERS}
-      selected={defaultSmoother}
-      style="nodisplay"
-    />
+    <div class="controls-row">
+      <IntDropdown
+        id="smoothingDropdown"
+        options={SMOOTHINGS}
+        selected={defaultSmoothing}
+        pluralText=" smoothing"
+        style="nodisplay"
+      />
 
-    <div class="splitter"></div>
+      <CategorizedDropdown
+        id="smootherDropdown"
+        options={SMOOTHERS}
+        selected={defaultSmoother}
+        style="nodisplay"
+      />
+    </div>
 
-    <EpochRangePicker
-      startYear={EARLIEST_YEAR}
-      endYear={LATEST_YEAR}
-      startValueYear={2016}
-      startId="startDropdown"
-      endId="endDropdown"
-      renderAs="date"
-    />
+    <div class="controls-row">
+      <EpochRangePicker
+        startYear={EARLIEST_YEAR}
+        endYear={LATEST_YEAR}
+        startValueYear={defaultYear}
+        startId="startDropdown"
+        endId="endDropdown"
+      />
+
+      <IconButton
+        id="advancedButton"
+        icon="mingcute:tool-line"
+        label="Advanced"
+      />
+      <CopyURLButton />
+      <DownloadImageButton />
+    </div>
   </form>
-  <span style="padding-left: 0.2em"></span>
-  <InfoModal>
-    <Icon name="mingcute:question-line" slot="button" />
-    <Help />
-  </InfoModal>
-  <IconButton id="sampleQueryButton" icon="mingcute:refresh-3-line" />
-  <IconButton id="advancedButton" icon="mingcute:tool-line" />
-  <span style="padding-left: 0.75em"></span>
-  <CopyURLButton />
-  <CopyImageButton />
-  <DownloadImageButton />
-  <!-- <span style="padding-left: 0.75em"></span> -->
 </div>
 
 <style>
+  .controller {
+    margin-bottom: 0.5rem;
+  }
+
+  .controller-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .search-row {
+    width: 100%;
+  }
+
+  .search-group {
+    display: inline-flex;
+    align-items: stretch;
+    width: 100%;
+    max-width: 600px;
+    height: 2.2em;
+  }
+
+  .search-icon-addon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.5rem;
+    background: var(--option-bg, #fcfcfc);
+    border: 1px solid var(--border-color, #ccc);
+    border-top-left-radius: 0.25rem;
+    border-bottom-left-radius: 0.25rem;
+    color: var(--text-color, #666);
+    flex-shrink: 0;
+    box-sizing: border-box;
+    cursor: pointer;
+  }
+
+  .search-group :global(.search-addon-icon) {
+    width: 1.15em;
+    height: 1.15em;
+    flex-shrink: 0;
+  }
+
   .searchBox {
-    width: 65%;
-    height: 1.6em;
-    font-size: 18px;
-    margin-right: 0.4em;
+    flex: 1;
+    height: 100%;
+    font-size: 16px;
+    padding: 0.2rem 0.5rem;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 0;
+    margin-left: -1px;
   }
 
-  .searchBox,
-  .controller,
-  .splitter {
-    margin-bottom: 0.25rem;
+  .searchBox:focus {
+    outline: 2px solid var(--accent-color, #1a73e8);
+    outline-offset: -1px;
+    z-index: 1;
   }
 
+  .search-group :global(astro-island),
+  .search-group :global(div:has(> .modal-trigger)) {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .search-group :global(.search-addon-btn),
+  .search-group :global(.modal-trigger) {
+    border-radius: 0 !important;
+    margin-left: -1px;
+    height: 100% !important;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .search-group :global(.modal-trigger) {
+    border-top-right-radius: 0.25rem !important;
+    border-bottom-right-radius: 0.25rem !important;
+  }
+
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.3rem;
+  }
   @media (orientation: portrait) and (pointer: none),
     (orientation: portrait) and (pointer: coarse) {
-    .searchBox {
-      width: 100%;
+    .search-group {
+      max-width: 100%;
     }
   }
 </style>

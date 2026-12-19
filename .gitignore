@@ -25,3 +25,7 @@ pnpm-debug.log*
 
 # other
 mise.toml
+pyproject.toml
+pdm.lock
+.pdm-python
+*.sqlite

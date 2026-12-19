@@ -1,4 +1,4 @@
-import type { Row, Field } from "@utils/types.ts";
+import type { Row, Field, Params } from "@utils/types.ts";
 
 type SmootherFn = (rows: Row[], smoothing: number, key: Field) => Row[];
 
@@ -101,6 +101,11 @@ function smoothMedian(rows: Row[], smoothing: number, key: Field): Row[] {
   }
 
   return smoothed;
+}
+
+// TODO: implement
+export function getSmootherFunction(params: Params): SmootherFn {
+  return smootherFunctions["gauss"];
 }
 
 export const smootherFunctions: {

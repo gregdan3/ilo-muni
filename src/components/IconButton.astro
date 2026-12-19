@@ -2,12 +2,51 @@
 export interface IconButtonConfig {
   id: string;
   icon: string;
+  label?: string;
+  class?: string;
+  iconClass?: string;
 }
-const { id, icon } = Astro.props as IconButtonConfig;
+const {
+  id,
+  icon,
+  label,
+  class: className = "",
+  iconClass = "",
+} = Astro.props as IconButtonConfig;
 
 import { Icon } from "astro-icon/components";
 ---
 
-<button id={id}>
-  <Icon name={icon} />
+<button type="button" id={id} class={`icon-button ${className}`}>
+  <Icon name={icon} class={iconClass} />
+  {label && <span class="icon-button-label">{label}</span>}
 </button>
+
+<style>
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    border: 1px solid #ccc;
+    border-radius: 0.25rem;
+    user-select: none;
+    background: #fcfcfc;
+    color: #333;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .icon-button:hover {
+    background: #e8f0fe;
+    color: #1a73e8;
+    border-color: #1a73e8;
+  }
+</style>

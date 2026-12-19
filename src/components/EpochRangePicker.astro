@@ -6,20 +6,12 @@ export interface EpochRangePickerConfig {
   endYear: number;
   startValueYear: number | null;
   endValueYear: number | null;
-  renderAs: "date" | "age";
   startId: string;
   endId: string;
 }
 
-let {
-  startYear,
-  endYear,
-  startValueYear,
-  endValueYear,
-  renderAs,
-  startId,
-  endId,
-} = Astro.props as EpochRangePickerConfig;
+let { startYear, endYear, startValueYear, endValueYear, startId, endId } =
+  Astro.props as EpochRangePickerConfig;
 
 if (!startValueYear) {
   startValueYear = startYear;
@@ -29,20 +21,60 @@ if (!endValueYear) {
 }
 ---
 
-<span>
-  <EpochPicker
-    startYear={startYear}
-    endYear={endYear}
-    valueYear={startValueYear}
-    renderAs={renderAs}
-    id={startId}
-  />
-  -
-  <EpochPicker
-    startYear={startYear}
-    endYear={endYear}
-    valueYear={endValueYear}
-    renderAs={renderAs}
-    id={endId}
-  />
-</span>
+<div class="epoch-range-picker">
+  <div class="epoch-range-box">
+    <EpochPicker
+      startYear={startYear}
+      endYear={endYear}
+      valueYear={startValueYear}
+      id={startId}
+    />
+    <span class="range-separator">-</span>
+    <EpochPicker
+      startYear={startYear}
+      endYear={endYear}
+      valueYear={endValueYear}
+      id={endId}
+    />
+  </div>
+</div>
+
+<style>
+  .epoch-range-picker {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .epoch-range-box {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid #ccc;
+    border-radius: 0.25rem;
+    background: #fcfcfc;
+    padding: 0.1rem 0.25rem;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .epoch-range-box:hover {
+    border-color: #999;
+  }
+
+  .epoch-range-box:focus-within {
+    outline: 1px solid #1a73e8;
+    border-color: #1a73e8;
+    background: #ffffff;
+  }
+
+  .range-separator {
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    color: #666;
+    user-select: none;
+    padding: 0 0.15rem;
+    font-weight: 500;
+  }
+</style>

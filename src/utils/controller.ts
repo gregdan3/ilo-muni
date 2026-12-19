@@ -1,172 +1,278 @@
-import type { Scale, Smoother, Field, Params, UnitTime } from "@utils/types";
-import { FIELDS, SCALES, defaultScale } from "@utils/constants";
-import { SAMPLE_SEARCHES, UNIT_TIMES } from "@utils/constants";
-import { getSearchParams, toURLParams } from "@utils/urlparams";
+import type {
+  Scale,
+  Style,
+  Smoother,
+  Field,
+  Params,
+  UnitTime,
+} from "@utils/types";
+import {
+  FIELDS,
+  defaultField,
+  defaultSmoother,
+  defaultSmoothing,
+} from "@utils/constants";
+import { getSearchParams, getRandomSampleParams } from "@utils/urlparams";
 import {
   fetchElems,
-  shouldDisableScale,
   shouldDisableSmoothing,
+  getFieldsetValues,
 } from "@utils/ui";
-import { randomElem } from "@utils/other";
-import { countQuery } from "@utils/analytics";
 
-// constants expected when the chartController exists
 export const CONTROLLER_ELEMENTS = {
   searchBox: ["searchBox", HTMLInputElement],
-
-  scaleDropdown: ["scaleDropdown", HTMLSelectElement],
-  fieldDropdown: ["fieldDropdown", HTMLSelectElement],
+  funcSelector: ["funcSelector", HTMLFieldSetElement],
+  styleSelector: ["styleSelector", HTMLFieldSetElement],
+  fieldSelector: ["fieldSelector", HTMLFieldSetElement],
+  unitSelector: ["unitSelector", HTMLFieldSetElement],
   smootherDropdown: ["smootherDropdown", HTMLSelectElement],
   smoothingDropdown: ["smoothingDropdown", HTMLSelectElement],
-
   startDropdown: ["startDropdown", HTMLSelectElement],
   endDropdown: ["endDropdown", HTMLSelectElement],
-  unitDropdown: ["unitDropdown", HTMLSelectElement],
-
   advancedButton: ["advancedButton", HTMLElement],
   sampleQueryButton: ["sampleQueryButton", HTMLElement],
-
   usageForm: ["usageForm", HTMLFormElement],
 } as const;
 
-const PARAM_MAP = {
-  query: "searchBox",
-  field: "fieldDropdown",
-  scale: "scaleDropdown",
-  smoothing: "smoothingDropdown",
-  smoother: "smootherDropdown",
-  start: "startDropdown",
-  end: "endDropdown",
-  unit: "unitDropdown",
-} satisfies Record<keyof Params, string>;
-
 export const $ = fetchElems(CONTROLLER_ELEMENTS);
 
+interface ParamBinding<K extends keyof Params> {
+  get: () => Params[K];
+  set: (val: Params[K]) => void;
+}
+
+const PARAM_BINDINGS: { [K in keyof Params]: ParamBinding<K> } = {
+  query: {
+    get: () => $.searchBox.value,
+    set: (v) => {
+      $.searchBox.value = v;
+    },
+  },
+  funcs: {
+    get: () => getFieldsetValues<Scale>($.funcSelector),
+    set: (v) => {
+      $.funcSelector
+        .querySelectorAll<HTMLInputElement>("input")
+        .forEach((inp) => {
+          inp.checked = v.includes(inp.value as Scale);
+        });
+    },
+  },
+  styles: {
+    get: () => {
+      const selected = getFieldsetValues<string>($.styleSelector)[0];
+      return selected === "stack" ? (["stack", "area"] as Style[]) : [];
+    },
+    set: (v) => {
+      const isStacked = v.includes("stack") || v.includes("area");
+      const targetVal = isStacked ? "stack" : "line";
+      $.styleSelector
+        .querySelectorAll<HTMLInputElement>("input")
+        .forEach((inp) => {
+          inp.checked = inp.value === targetVal;
+        });
+    },
+  },
+  field: {
+    get: () => getFieldsetValues<Field>($.fieldSelector)[0],
+    set: (v) => {
+      $.fieldSelector
+        .querySelectorAll<HTMLInputElement>("input")
+        .forEach((inp) => {
+          inp.checked = inp.value === v;
+        });
+    },
+  },
+  smoother: {
+    get: () => $.smootherDropdown.value as Smoother,
+    set: (v) => {
+      $.smootherDropdown.value = v;
+    },
+  },
+  smoothing: {
+    get: () => Number($.smoothingDropdown.value),
+    set: (v) => {
+      $.smoothingDropdown.value = String(v);
+    },
+  },
+  start: {
+    get: () => Number($.startDropdown.value),
+    set: (v) => {
+      $.startDropdown.value = String(v);
+    },
+  },
+  end: {
+    get: () => Number($.endDropdown.value),
+    set: (v) => {
+      $.endDropdown.value = String(v);
+    },
+  },
+  unit: {
+    get: () => getFieldsetValues<UnitTime>($.unitSelector)[0],
+    set: (v) => {
+      $.unitSelector
+        .querySelectorAll<HTMLInputElement>("input")
+        .forEach((inp) => {
+          inp.checked = inp.value === v;
+        });
+    },
+  },
+};
+
 export function getPageParams(): Params {
-  const params = {
-    query: $.searchBox.value,
-    scale: $.scaleDropdown.value as Scale,
-    field: $.fieldDropdown.value as Field,
-    smoother: $.smootherDropdown.value as Smoother,
-    smoothing: Number($.smoothingDropdown.value),
-    start: Number($.startDropdown.value),
-    end: Number($.endDropdown.value),
-    unit: $.unitDropdown.value as UnitTime,
-  };
-  return params;
+  const res = {} as Params;
+  for (const key in PARAM_BINDINGS) {
+    const k = key as keyof Params;
+    res[k] = PARAM_BINDINGS[k].get() as any;
+  }
+  return res;
+}
+
+export function setPageParams(params: Partial<Params>) {
+  for (const key in params) {
+    const k = key as keyof Params;
+    if (params[k] !== undefined && PARAM_BINDINGS[k]) {
+      PARAM_BINDINGS[k].set(params[k] as any);
+    }
+  }
 }
 
 export function setRandomQuery() {
-  $.searchBox.value = randomElem(SAMPLE_SEARCHES);
+  const sampleParams = getRandomSampleParams();
+  setPageParams(sampleParams);
+}
+
+function getAdvancedElements(): HTMLElement[] {
+  return [
+    $.smootherDropdown,
+    $.smoothingDropdown,
+    ...Array.from(
+      $.usageForm.querySelectorAll<HTMLElement>(".option.advanced"),
+    ),
+  ];
 }
 
 export function toggleAdvanced() {
-  [$.smootherDropdown, $.smoothingDropdown].forEach((el) => {
+  const elems = getAdvancedElements();
+  // anything that will no longer be visible due to turning off Advanced
+  const willHide = !elems[0]?.classList.contains("nodisplay");
+
+  elems.forEach((el) => {
     el.classList.toggle("nodisplay");
+  });
+
+  if (willHide) {
+    // non-exclusive options simply turn off
+    $.usageForm
+      .querySelectorAll<HTMLInputElement>(".option.advanced input:checked")
+      .forEach((inp) => {
+        inp.checked = false;
+      });
+
+    // exclusive options bounce back to their default
+    PARAM_BINDINGS.field.set(defaultField as Field);
+    PARAM_BINDINGS.smoother.set(defaultSmoother as Smoother);
+    PARAM_BINDINGS.smoothing.set(defaultSmoothing);
+
+    controllerUpdated();
+  }
+}
+
+export function showAdvanced() {
+  getAdvancedElements().forEach((el) => {
+    el.classList.remove("nodisplay");
   });
 }
 
 function boundDatePicker() {
   let start = Number($.startDropdown.value);
   let end = Number($.endDropdown.value);
-  // manage bounds of start/end
   if (end < start) {
     [start, end] = [end, start];
-    [$.startDropdown.value, $.endDropdown.value] = [
-      $.endDropdown.value,
-      $.startDropdown.value,
-    ];
+    [$.startDropdown.value, $.endDropdown.value] = [String(start), String(end)];
   } else if (end === start) {
     const opts = Array.from($.startDropdown.options, (o) => Number(o.value));
     const idx = opts.indexOf(start);
 
     if (idx < opts.length - 1) {
-      // move end to next value
-      end = opts[idx + 1];
-      $.endDropdown.value = String(end);
+      $.endDropdown.value = String(opts[idx + 1]);
     } else if (idx > 0) {
-      start = opts[idx - 1];
-      $.startDropdown.value = String(start);
+      $.startDropdown.value = String(opts[idx - 1]);
     }
   }
 }
 
-function disableUnusableScales() {
-  const scale = $.scaleDropdown.value as Scale;
-  const field = $.fieldDropdown.value as Field;
-  // certain scales sum
-  // so if the selected field is not summable we disable the scale
-  // also bounces the user back to defaultScale if necessary
-  const summable = FIELDS[field].summable;
-  const options = Array.from($.scaleDropdown.querySelectorAll("option"));
-  options.forEach((option) => {
-    const id = option.id as Scale | undefined;
-    if (shouldDisableScale(id)) {
-      option.disabled = !summable;
+function updateSummableFunctions() {
+  const selectedField = getFieldsetValues<Field>($.fieldSelector)[0];
+  const selectedFuncs = getFieldsetValues<Scale>($.funcSelector);
+  const fieldInfo = FIELDS[selectedField];
+  const allowsSums = fieldInfo ? fieldInfo.sums : true;
+  const isNormalized = selectedFuncs.includes("norm");
+
+  const cmlInput =
+    $.funcSelector.querySelector<HTMLInputElement>('input[value="cml"]');
+  if (cmlInput) {
+    if (!allowsSums && cmlInput.checked) {
+      cmlInput.checked = false;
     }
-  });
-  // bounce user back to default scale
-  if (!summable && SCALES[scale].sums) {
-    $.scaleDropdown.value = defaultScale;
+    cmlInput.disabled = !allowsSums;
+  }
+
+  const stackInput = $.styleSelector.querySelector<HTMLInputElement>(
+    'input[value="stack"]',
+  );
+  if (stackInput) {
+    const disableStack = !allowsSums || isNormalized;
+    if (disableStack && stackInput.checked) {
+      // bounce back to line mode; stacking is summation
+      PARAM_BINDINGS.styles.set([]);
+    }
+    stackInput.disabled = disableStack;
   }
 }
 
-function setSearchParams() {
-  const searchParams = getSearchParams();
-  const keys = Object.keys(PARAM_MAP) as (keyof Params)[];
-  for (const key of keys) {
-    const elemId = PARAM_MAP[key];
-    const value = searchParams[key];
-
-    if (value) {
-      // @ts-expect-error: technically $ contains more than param elems
-      ($[elemId] as HTMLInputElement | HTMLSelectElement).value =
-        value.toString();
-    }
-  }
-}
-
-function controllerUpdated() {
+export function controllerUpdated() {
   boundDatePicker();
-  disableUnusableScales();
+  updateSummableFunctions();
 
-  const scale = $.scaleDropdown.value as Scale;
-  const unit = $.unitDropdown.value as UnitTime;
-  $.smootherDropdown.disabled = !shouldDisableSmoothing(scale, unit);
-  $.smoothingDropdown.disabled = !shouldDisableSmoothing(scale, unit);
+  const funcs = getFieldsetValues<Scale>($.funcSelector);
+  const unit = getFieldsetValues<UnitTime>($.unitSelector)[0];
+  const disabled = !shouldDisableSmoothing(funcs, unit);
+  $.smootherDropdown.disabled = disabled;
+  $.smoothingDropdown.disabled = disabled;
 
   const params = getPageParams();
-
-  // send data to main
   document.dispatchEvent(
     new CustomEvent("chart-controller-updated", {
       detail: params,
       bubbles: true,
     }),
   );
-
-  // TODO: does the act of querying
-  // toURLParams(params);
-  // countQuery();
 }
 
 export function initializeController() {
-  const $ = fetchElems(CONTROLLER_ELEMENTS);
+  const initialParams = getSearchParams();
+  setPageParams(initialParams);
 
-  setSearchParams();
-  controllerUpdated();
+  const hasAdvancedParams =
+    (initialParams.funcs && initialParams.funcs.includes("norm")) ||
+    // (initialParams.styles && initialParams.styles.length > 0) ||
+    initialParams.field === "hpa" ||
+    (initialParams.smoother !== undefined &&
+      initialParams.smoother !== defaultSmoother) ||
+    (initialParams.smoothing !== undefined &&
+      initialParams.smoothing !== defaultSmoothing);
 
-  // if advanced button is clicked, toggle visibility of smoother/smoothing
-  $.advancedButton.addEventListener("click", async () => {
-    toggleAdvanced();
-  });
+  if (hasAdvancedParams) {
+    showAdvanced();
+  }
 
-  $.sampleQueryButton.addEventListener("click", async () => {
+  $.advancedButton.addEventListener("click", toggleAdvanced);
+  $.sampleQueryButton.addEventListener("click", () => {
     setRandomQuery();
     controllerUpdated();
   });
+  $.usageForm.addEventListener("change", controllerUpdated);
 
-  $.usageForm.addEventListener("change", async () => {
-    controllerUpdated();
-  });
+  controllerUpdated();
 }

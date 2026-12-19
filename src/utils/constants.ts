@@ -1,5 +1,6 @@
 import { makeAugust } from "@utils/other";
 import { SERIES_QUERY, TOTAL_QUERY } from "@utils/queries";
+import type { Params } from "@utils/types";
 
 export const MAX_LABEL_LEN = 33;
 export const BASE_URL = "";
@@ -7,52 +8,53 @@ export const DB_URL_PREFIX = `${BASE_URL}/db/tp.`;
 
 // these consts are just to build the important regexes
 const ucsurRanges = "\u{F1900}-\u{F1977}\u{F1978}-\u{F1988}\u{F19A0}-\u{F19A3}";
-const symTokens = "+\\-"; // these can be separated without space
-// const symTokens = "+\\-/()"; // these can be separated without space
-
-// split query
-export const TERM_DELIMS_RE = new RegExp(`(?=[${symTokens}])`, "u");
+const symTokens = "+\\-/()"; // these can be separated without space
 
 export const TOKEN_DELIMS_RE = new RegExp(
   `\\s+|([${ucsurRanges}${symTokens}])`,
   "u",
 );
-
-// TODO: make underscore marking more exact
-
-export const TOKEN_RE = new RegExp(`^([a-zA-Z0-9*]+|[${ucsurRanges}])$`, "u");
-
+// split query
+export const TERM_DELIMS_RE = new RegExp(`(?=[${symTokens}])`, "u");
+export const TOKEN_RE = new RegExp(`^([a-zA-Z0-9*.]+|[${ucsurRanges}])$`, "u");
 export const TERM_RE = new RegExp(
-  `^[a-zA-Z0-9* ${ucsurRanges}]+(?:_(ALL|START|END|FULL|LONG)|_[0-9])?$`,
+  `^(?:[a-zA-Z0-9* ${ucsurRanges}]+(?:_(ALL|START|END|FULL|LONG)|_[0-9])?|\\d+(?:\\.\\d+)?)$`,
   "u",
 );
 export const UCSUR_RE = new RegExp(`^[${ucsurRanges}]$`, "u");
 
 // TODO: fetch from db at init? would make it not so much a constant
 export const EARLIEST_YEAR = 2001;
-// NOTE: the data goes back to 2010 but there is almost nothing there
-// export const EARLIEST_YEAR = 2010;
 export const LATEST_YEAR = 2025;
 
 export const EARLIEST_TIMESTAMP = makeAugust(EARLIEST_YEAR).getTime() / 1000;
 export const LATEST_TIMESTAMP = makeAugust(LATEST_YEAR).getTime() / 1000;
 
-export const defaultScale = "rel";
+export const VALID_TIMESTAMPS = new Set<number>(
+  Array.from(
+    { length: LATEST_YEAR - EARLIEST_YEAR + 1 },
+    (_, i) => makeAugust(EARLIEST_YEAR + i).getTime() / 1000,
+  ),
+);
+
 export const defaultSmoother = "gauss";
 export const defaultSmoothing = 2;
 export const defaultField = "hits";
 export const defaultUnit = "month";
 export const defaultStart = makeAugust(2016).getTime() / 1000;
 export const defaultEnd = LATEST_TIMESTAMP;
+export const defaultYear = 2016;
+export const defaultFuncs = ["rel"];
+export const defaultStyles = [];
 
 export const defaults = {
   field: defaultField,
-  scale: defaultScale,
   smoother: defaultSmoother,
   smoothing: defaultSmoothing,
   start: defaultStart,
   end: defaultEnd,
   unit: defaultUnit,
+  styles: defaultStyles,
 };
 
 export const LENGTHS = [1, 2, 3, 4, 5, 6];
@@ -76,25 +78,55 @@ export const UNIT_TIMES = {
     dataQuery: SERIES_QUERY.replace(tablename, "monthly"),
     totalQuery: TOTAL_QUERY.replace(tablename, "total_monthly"),
     smoothable: true,
-    label: "per month",
+    label: "monthly",
+    icon: "mingcute:calendar-month-line",
     category: "period",
   },
   year: {
     dataQuery: SERIES_QUERY.replace(tablename, "yearly"),
     totalQuery: TOTAL_QUERY.replace(tablename, "total_yearly"),
     smoothable: false,
+    label: "yearly",
+    icon: "mingcute:world-2-line",
     category: "period",
-    label: "per year",
   },
 };
 
 export const FIELDS = {
-  hits: { label: "Hits", category: "data", summable: true },
-  authors: { label: "Authors", category: "data", summable: false },
-  hpa: { label: "Hits/Author", category: "data", summable: false },
+  hits: {
+    label: "Hits",
+    icon: "mingcute:book-open-text-line",
+
+    sums: true,
+  },
+  authors: { label: "Authors", icon: "mingcute:user-1-line", sums: false },
+  hpa: {
+    label: "Hits/Authors",
+    icon: "mingcute:divide-line",
+    sums: false,
+    advanced: true,
+  },
 };
 
-export const SAMPLE_SEARCHES = [
+export type SampleSearch = string | Partial<Params>;
+
+// TOOD: better scheme.
+// i'd like these to be independently randomizable
+// so you can try a bunch of different views over the same data
+// or try a bunch of different queries with the same view
+export const SAMPLE_PARAMETERS: Partial<Params>[] = [
+  // { funcs: [], styles: [] },
+  // { funcs: ["rel"], styles: [] },
+  // { funcs: ["cml"], styles: [] },
+  // { funcs: ["log"], styles: [] },
+  // { funcs: [], styles: ["stack", "area"] },
+  // { funcs: ["rel"], styles: ["stack", "area"] },
+  // { funcs: ["cml"], styles: ["stack", "area"] },
+  // { funcs: ["log"], styles: ["stack", "area"] },
+  // { field: "authors" },
+];
+
+export const SAMPLE_SEARCHES: SampleSearch[] = [
   "ale, ali, ale + ali",
   "anpa, noka",
   "ante e toki, ante toki e, ante toki - ante toki e",
@@ -135,6 +167,7 @@ export const SAMPLE_SEARCHES = [
   "mi tu, mi en sina, sina en mi",
   "mi tu, sina tu, ona tu",
   "mi wan, mi mute, mi ale",
+  "li, mi",
   "moku e ijo, moku e moku",
   "moku e moku, moku e telo",
   "mu, kalama",
@@ -151,35 +184,48 @@ export const SAMPLE_SEARCHES = [
   "pi mute ala, pi mute lili",
   "pi toki pona, li toki pona",
   "pona, ike",
-  "pona mute, pona suli",
+  "pona mute, pona a",
+  "suli mute, suli a",
+  "wawa_full, pona_full",
   "pu, ku, su",
-  "san - kekan san",
+  "san, san - kekan san",
   "selo, sijelo",
+  "pimeja, walo / 0.5, suno / 2",
   "seme li, seme e, seme la",
   "sewi, anpa",
   "sewi, lawa",
   "sina pona, pona tawa sina, pona o tawa sina",
   "sina seme, sina pilin seme, sina pali e seme",
   "sina seme_full, sina pilin seme_full, sina pali e seme_full",
+  "tawa, lon, tan, sama, kepeken",
   "sina wan, sina mute, sina ale",
   "sin, namako",
+  "kili, kasi",
   "sinpin, monsi",
+  "linluwi, ilo siko",
   "sitelen, pona, sitelen pona",
   "sona e toki, toki e toki, sona toki, toki sona",
   "sona pona, sona wawa",
+  "sona mute, sona suli",
+  "mi la_start, pilin mi la_start",
   "sonja, jan sonja",
   "soweli, waso, kala, akesi, pipi",
   "suno pi toki pona",
   "supa lape, supa - supa lape",
   "tan ni la, tan ni - tan ni la, ni la - tan ni la",
   "tan ni, tawa ni",
+  "lape mute, lape suli",
   "tenpo ante, tenpo sama",
   "tenpo kama, tenpo pini",
   "tenpo lete, tenpo seli",
   "tenpo monsuta",
+  "monsuta, leko, lanpan, soko, kipisi",
+  "kipisi e, tu e",
+  "suli e, mute e",
   "tenpo ni, tenpo lon",
   "tenpo pana, tenpo santa, tenpo sike sin",
   "tenpo pini, tenpo kama",
+  "tenpo mute, tenpo suli",
   "tenpo suli, tenpo lili",
   "tenpo suno, tenpo pimeja",
   "tenpo wan la, tenpo suno wan la",
@@ -198,7 +244,7 @@ export const SAMPLE_SEARCHES = [
   "weka e sona, weka sona",
   "weka e sona, weka sona e ni, weka sona - weka sona e ni",
   "ni kin li, sona kiwen",
-  "o luka e kasi",
+  // "o luka e kasi",
   "toki_full, mu_full",
   "taso_start, anu seme_end",
   "wawa_full, a_full",
@@ -208,166 +254,82 @@ export const SAMPLE_SEARCHES = [
   "wawa_full, wawa_start - wawa_full, wawa_end - wawa_full",
   "wawa_short, wawa_full",
   "kama pona, kama sona",
+  "mi tan_start, mi kama tan_start",
   "tawa lukin, tawa kute, tawa pilin",
+  "mi li_start, sina li_start",
+  "nimi ale pona, lipu linku",
+  "isipin, toki insa",
 ];
 
-// absolutes should be preserved
-// derivatives are impervious to smoothing
-export const SCALES = {
+export const FUNCS = {
   abs: {
     label: "Absolute",
-    category: "simple",
     smoothable: false,
     sums: false,
     axis: "linear",
-    axisNums: "int", // truncated by thousands
+    axisNums: "int",
     tooltipNums: "raw",
+    hidden: true,
   },
   rel: {
     label: "Relative",
-    category: "simple",
+    icon: "mingcute:percentage-line",
     smoothable: true,
     sums: false,
-    axis: "linear",
-    axisNums: "percent", // truncated to 2 significant digits
-    tooltipNums: "longPercent", // truncated to 5 significant digits
+    axisNums: "percent", // 2 significant digits
+    tooltipNums: "longPercent", // 5 significant digits
   },
-  cmsum: {
+  cml: {
     label: "Cumulative",
-    category: "simple",
+    icon: "mingcute:formula-line",
     smoothable: false,
     sums: true,
-    axis: "linear",
-    axisNums: "int",
-    tooltipNums: "raw",
   },
-  cmrel: {
-    label: "Cml. Relative",
-    category: "simple",
-    smoothable: false,
-    sums: true,
-    axis: "linear",
-    axisNums: "percent",
-    tooltipNums: "longPercent",
-  },
-  logabs: {
-    label: "Abs. Log",
-    category: "useful",
-    smoothable: false,
-    sums: false,
+  log: {
+    label: "Logarithmic",
     axis: "logarithmic",
-    axisNums: "int",
-    tooltipNums: "raw",
+    icon: "mingcute:ease-out-line",
+    // advanced: true,
   },
-  logrel: {
-    label: "Rel. Log",
-    category: "useful",
+  norm: {
+    label: "Normalized",
+    icon: "mingcute:equal-line",
+    advanced: true,
     smoothable: true,
     sums: false,
-    axis: "logarithmic",
-    axisNums: "percent",
-    tooltipNums: "longPercent",
-  },
-  logcm: {
-    label: "Cml. Log",
-    category: "useful",
-    smoothable: false,
-    sums: true,
-    axis: "logarithmic",
-    axisNums: "int",
-    tooltipNums: "raw",
-  },
-  normabs: {
-    label: "Abs. Minmax",
-    category: "useful",
-    smoothable: false,
-    sums: false,
-    axis: "linear",
     axisNums: "raw",
     tooltipNums: "longRaw",
-  },
-  normrel: {
-    label: "Rel. Minmax",
-    category: "useful",
-    smoothable: true,
-    sums: false,
-    axis: "linear",
-    axisNums: "raw",
-    tooltipNums: "longRaw",
-  },
-  normcm: {
-    label: "Cml. Minmax",
-    category: "useful",
-    smoothable: false,
-    sums: true,
-    axis: "linear",
-    axisNums: "raw",
-    tooltipNums: "longRaw",
-  },
-  entropy: {
-    label: "Abs. Entropy",
-    category: "weird",
-    smoothable: true,
-    sums: false,
-    axis: "linear",
-    axisNums: "raw",
-    tooltipNums: "raw",
-  },
-  relentropy: {
-    label: "Rel. Entropy",
-    category: "weird",
-    smoothable: true,
-    sums: false,
-    axis: "linear",
-    axisNums: "raw",
-    tooltipNums: "raw",
-  },
-  deriv1: {
-    label: "Abs. 1st Deriv",
-    category: "weird",
-    smoothable: false,
-    sums: false,
-    axis: "linear",
-    axisNums: "int",
-    tooltipNums: "raw",
-  },
-  // deriv2: {
-  //   label: "2nd Deriv Absolute",
-  //   category: "weird",
-  //   smoothable: false,
-  //   sums: false  ,
-  //   axis: "linear",
-  //   axisNums: "int",
-  //   tooltipNums: "raw",
-  // },
-  relderiv1: {
-    label: "Rel. 1st Deriv",
-    category: "weird",
-    smoothable: false,
-    sums: false,
-    axis: "linear",
-    axisNums: "percent",
-    tooltipNums: "longPercent",
-  },
-  // relderiv2: {
-  //   label: "2nd Deriv Relative",
-  //   category: "weird",
-  //   smoothable: false,
-  //   sums: false  ,
-  //   axis: "linear",
-  //   axisNums: "percent",
-  //   tooltipNums: "longPercent",
-  // },
-  zscore: {
-    label: "Rel. Z-Score",
-    category: "weird",
-    smoothable: true,
-    sums: false,
-    axis: "linear",
-    axisNums: "raw",
-    tooltipNums: "raw",
   },
 } as const;
+
+export const STYLES = {
+  line: {
+    label: "Line",
+    icon: "mingcute:chart-spline-line",
+    hidden: true,
+    fill: false,
+  },
+  area: {
+    label: "Area",
+    icon: "mingcute:chart-area-line",
+    // advanced: true,
+    fill: "origin",
+  },
+  stack: {
+    label: "Stack",
+    sums: true,
+    // advanced: true,
+    fill: "-1",
+  },
+} as const;
+
+// weird workaround
+// i previously had independently selectable styles, but decided against it
+// this version collapses the 2x2 into the more important and exclusive options
+export const STYLE_OPTIONS = {
+  line: { label: "Line", icon: "mingcute:chart-line-line" },
+  stack: { label: "Stack", icon: "mingcute:chart-area-fill" },
+};
 
 export const SMOOTHERS = {
   cwin: { label: "Window Avg", category: "recommended" },

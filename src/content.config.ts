@@ -18,7 +18,7 @@ const blogSchema = {
 
 export const blogCollection = defineCollection({
   schema: z.object({ ...blogSchema }),
-  loader: glob({ pattern: "**/*.(md|mdx)", base: "./src/content/blog" }),
+  loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/blog" }),
 });
 
 export const collections = {

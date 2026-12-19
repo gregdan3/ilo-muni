@@ -6,6 +6,7 @@ import {
   LATEST_TIMESTAMP,
   EARLIEST_TIMESTAMP,
   UNIT_TIMES,
+  FIELDS,
   defaultSmoother,
 } from "@utils/constants";
 import type {
@@ -17,13 +18,13 @@ import type {
   AttributeId,
   Stringable,
 } from "@utils/types";
-import { SCALES } from "@utils/constants";
 import { hasError } from "@utils/input";
-import { scaleFunctions } from "@utils/post_processing/scaling";
+import { getScalingFunction } from "@utils/post_processing/scaling";
 import { smootherFunctions } from "@utils/post_processing/smoothing";
 import { consoleLogAsync } from "@utils/debug";
 import { makeError } from "@utils/errors";
 import { WILDCARD_QUERY } from "@utils/queries";
+import { areFuncsSmoothable, areFuncsSums } from "@utils/ui";
 
 let workerPromise: Promise<WorkerHttpvfs> | null = null;
 
@@ -33,10 +34,6 @@ export async function initDB(dbUrlPrefix: string): Promise<WorkerHttpvfs> {
       {
         from: "inline",
         config: {
-          // serverMode: "full",
-          // requestChunkSize: 1024,
-          // url: "/db/2025-10-20-trimmed.sqlite",
-
           serverMode: "chunked",
           requestChunkSize: 1024,
           databaseLengthBytes: 851628032,
@@ -62,14 +59,64 @@ export async function queryDb(
   const worker = await workerPromise;
   await consoleLogAsync(query, params);
   const result = await worker.db.query(query, params);
+  await consoleLogAsync("Query result", result);
   return result;
 }
 
-const DAY_IN_MS = 24 * 60 * 60 * 1000; // stupidest hack of all time
-const timezoneOffset = new Date().getTimezoneOffset() * 60 * 1000; // Offset in milliseconds
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+const timezoneOffset = new Date().getTimezoneOffset() * 60 * 1000;
 
 function localizeTimestamp(timestamp: number): number {
   return timestamp * 1000 + DAY_IN_MS;
+}
+
+function evaluateExpression(tokens: (number | string)[]): number {
+  const values: number[] = [];
+  const operators: string[] = [];
+
+  const precedence = (op: string) => {
+    if (op === "/") return 2;
+    if (op === "+" || op === "-") return 1;
+    return 0;
+  };
+
+  const applyOp = () => {
+    if (values.length < 2 || operators.length === 0) return;
+    const b = values.pop()!;
+    const a = values.pop()!;
+    const op = operators.pop()!;
+    if (op === "+") values.push(a + b);
+    else if (op === "-") values.push(a - b);
+    else if (op === "/") values.push(b === 0 ? 0 : a / b);
+  };
+
+  for (const token of tokens) {
+    if (typeof token === "number") {
+      values.push(token);
+    } else if (token === "(") {
+      operators.push(token);
+    } else if (token === ")") {
+      while (operators.length > 0 && operators[operators.length - 1] !== "(") {
+        applyOp();
+      }
+      operators.pop(); // Pop '('
+    } else if (token === "+" || token === "-" || token === "/") {
+      while (
+        operators.length > 0 &&
+        precedence(operators[operators.length - 1]) >= precedence(token)
+      ) {
+        applyOp();
+      }
+      operators.push(token);
+    }
+  }
+
+  while (operators.length > 0) {
+    applyOp();
+  }
+
+  const finalVal = values.length > 0 ? values[0] : 0;
+  return Number.isFinite(finalVal) ? finalVal : 0;
 }
 
 function sumTerms(query: Query, params: Params) {
@@ -77,8 +124,6 @@ function sumTerms(query: Query, params: Params) {
   const nonEmpty = terms.filter((t) => t.data.length > 0);
   if (nonEmpty.length === 0) {
     query.data = [];
-    // query.errors.push(makeError("NoResultsQuery", {}));
-    // each term will report it is empty anyway
     return;
   }
 
@@ -92,7 +137,12 @@ function sumTerms(query: Query, params: Params) {
     return;
   }
 
-  if (validTerms.length === 1) {
+  if (
+    validTerms.length === 1 &&
+    validTerms[0].openParens === 0 &&
+    validTerms[0].closeParens === 0 &&
+    !validTerms[0].isConstant
+  ) {
     query.data = validTerms[0].data;
     return;
   }
@@ -101,25 +151,38 @@ function sumTerms(query: Query, params: Params) {
 
   for (let i = 0; i < expectedLen; i++) {
     const day = validTerms[0].data[i].day;
-    let totalHits = 0;
+    const tokens: (number | string)[] = [];
 
-    for (const term of validTerms) {
-      const op = term.operator ?? "+";
-      const row = term.data[i];
+    for (let tIdx = 0; tIdx < validTerms.length; tIdx++) {
+      const term = validTerms[tIdx];
+      const hitsVal = term.isConstant
+        ? (term.constantValue ?? 0)
+        : (term.data[i]?.hits ?? 0);
 
-      if (!row) continue;
+      if (tIdx > 0 && term.operator) {
+        tokens.push(term.operator);
+      } else if (tIdx === 0 && term.operator === "-") {
+        // Unary minus at start of query
+        tokens.push(0);
+        tokens.push("-");
+      }
 
-      if (op === "-") {
-        totalHits -= row.hits;
-      } else if (op === "+") {
-        totalHits += row.hits;
+      for (let p = 0; p < (term.openParens || 0); p++) {
+        tokens.push("(");
+      }
+
+      tokens.push(hitsVal);
+
+      for (let p = 0; p < (term.closeParens || 0); p++) {
+        tokens.push(")");
       }
     }
 
+    const totalHits = evaluateExpression(tokens);
     result.push({ day, hits: totalHits, authors: NaN, hpa: NaN });
   }
 
-  if (!SCALES[params.scale].sums && params.field !== "hits") {
+  if (!areFuncsSums(params.funcs) && !FIELDS[params.field]?.sums) {
     query.errors.push(makeError("NoSetMath", {}));
   }
 
@@ -127,6 +190,19 @@ function sumTerms(query: Query, params: Params) {
 }
 
 async function resolveTerm(term: Term, params: Params) {
+  const totals = await fetchTotals(1, 0, params);
+
+  if (term.isConstant) {
+    const val = term.constantValue ?? 0;
+    term.data = totals.map((t) => ({
+      day: t.day,
+      hits: val,
+      authors: val,
+      hpa: val,
+    }));
+    return;
+  }
+
   let resp = await queryDb(UNIT_TIMES[params.unit].dataQuery, [
     term.text,
     term.attrId,
@@ -140,20 +216,16 @@ async function resolveTerm(term: Term, params: Params) {
     return;
   }
 
-  resp = resp.map(
-    (row: Row): Row => ({
-      day: localizeTimestamp(row.day),
-      hits: row.hits,
-      authors: row.authors,
-      hpa: row.authors ? row.hits / row.authors : 0,
-    }),
-  );
+  resp = resp.map((row: Row): Row => ({
+    day: localizeTimestamp(row.day),
+    hits: row.hits,
+    authors: row.authors,
+    hpa: row.authors ? row.hits / row.authors : 0,
+  }));
 
   const result: Row[] = [];
   let iResult = 0;
   let iCompare = 0;
-
-  const totals = await fetchTotals(1, 0, params);
 
   // may be missing some periods - insert them
   while (iCompare < totals.length) {
@@ -162,7 +234,6 @@ async function resolveTerm(term: Term, params: Params) {
     if (iResult < resp.length) {
       const resultDay = resp[iResult].day;
 
-      // you can't directly compare dates...
       if (resultDay < comparisonDay) {
         iResult++;
       } else if (resultDay > comparisonDay) {
@@ -191,8 +262,6 @@ export async function resolveQuery(query: Query, params: Params) {
   }
 
   if (hasError(query)) {
-    // query.data = []; // TODO: is this a good idea?
-    // query.errors.push(makeError("NoResultsQuery", {}));
     return;
   }
 
@@ -203,14 +272,15 @@ export async function resolveQuery(query: Query, params: Params) {
 
   sumTerms(query, params);
 
-  // TODO: pass a term's length or attr into this? which?
   const totals = await fetchTotals(1, 0, params);
 
-  query.data = scaleFunctions[params.scale](query.data, totals, params.field);
+  const scaleFunc = getScalingFunction(params);
+  query.data = scaleFunc(query.data, totals, params.field);
+
   if (
     !!params.smoothing &&
     params.smoothing > 0 &&
-    SCALES[params.scale].smoothable &&
+    areFuncsSmoothable(params.funcs) &&
     UNIT_TIMES[params.unit].smoothable
   ) {
     const smootherFunction = params.smoother
@@ -231,27 +301,16 @@ async function fetchTotals(
     params.start,
     params.end,
   ]);
-  result = result.map(
-    (row: Row): Row => ({
-      day: localizeTimestamp(row.day),
-      hits: row.hits,
-      authors: row.authors,
-      hpa: row.hits,
-      // WARNING:
-      // Technically, this should be (h/a) / (H/A) according to how the field is
-      // defined. Here, I assign hpa to hits directly, because what I actually
-      // want to display is "The hits/author of this word is what percent of the
-      // entire language?" Which is (h/a) / (H).
-      // The original function would yield "This word's hits/author is what percent of
-      // the average hits per author?"
-      // Total data is never directly visible to the user, so this *works*.
-    }),
-  );
+  result = result.map((row: Row): Row => ({
+    day: localizeTimestamp(row.day),
+    hits: row.hits,
+    authors: row.authors,
+    hpa: row.hits,
+  }));
   return result as Row[];
 }
 
 export async function fetchTopTerms(term: Term): Promise<string[]> {
-  // term which has an attached wildcard
   const result = await queryDb(WILDCARD_QUERY, [
     term.len,
     term.attrId,

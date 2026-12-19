@@ -58,6 +58,35 @@ const groupedOptions = Object.entries(options).reduce<GroupedOptions>(
 </select>
 
 <style>
+  select {
+    padding: 0.2rem 0.45rem;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    border: 1px solid #ccc;
+    border-radius: 0.25rem;
+    background: #fcfcfc;
+    color: #333;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  select:focus-visible {
+    outline: 2px solid #1a73e8;
+    outline-offset: 1px;
+  }
+
+  select:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: #eee;
+    border-color: #ccc;
+    color: #888;
+  }
+
   .category {
     color: white;
     background-color: black;

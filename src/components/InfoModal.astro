@@ -43,9 +43,37 @@ import { Icon } from "astro-icon/components";
     visibility: visible;
     opacity: 1;
   }
+
+  .modal-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    border: 1px solid #ccc;
+    border-radius: 0.25rem;
+    user-select: none;
+    background: #fcfcfc;
+    color: #333;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .modal-trigger:hover {
+    background: #e8f0fe;
+    color: #1a73e8;
+    border-color: #1a73e8;
+  }
 </style>
 
-<button id="openModal"><slot name="button" /></button>
+<button type="button" id="openModal" class="modal-trigger"
+  ><slot name="button" /></button
+>
 
 <div id="modalOverlay" class="modal-overlay">
   <div class="modal" id="modal">
@@ -53,7 +81,7 @@ import { Icon } from "astro-icon/components";
       <slot />
     </div>
     <div style="position: relative;">
-      <button class="close-button" id="closeModal">
+      <button type="button" class="close-button" id="closeModal">
         <Icon name="mingcute:close-circle-line" />
       </button>
     </div>

@@ -9,14 +9,7 @@ const frontmatter = { title: "ilo Muni" };
 ---
 
 <script>
-  import type {
-    Scale,
-    Smoother,
-    Query,
-    Field,
-    Params,
-    UnitTime,
-  } from "@utils/types";
+  import type { Query, Params } from "@utils/types";
   import { hasError } from "@utils/input.ts";
   import { UsageChart, UsageChartElem } from "@utils/chart.ts";
   import { toURLParams } from "@utils/urlparams.ts";
@@ -27,11 +20,9 @@ const frontmatter = { title: "ilo Muni" };
 
   const els = {
     usageCanvas: ["usage", HTMLCanvasElement],
-
     loader: ["usageLoader", HTMLSpanElement],
     errorer: ["usageErrorer", HTMLSpanElement],
     errorBin: ["errorBin", HTMLDivElement],
-
     usageForm: ["usageForm", HTMLFormElement],
   } as const;
 
@@ -39,32 +30,25 @@ const frontmatter = { title: "ilo Muni" };
 
   function dumpErrors(queries: Query[]) {
     $.errorBin.innerHTML = "";
-    $.errorBin.textContent = "";
 
     for (const q of queries) {
       const hasErrors =
         q.errors.length > 0 || q.terms.some((t) => t.errors.length > 0);
       if (!hasErrors) continue;
 
-      // for query
       const ul = document.createElement("ul");
-
-      // query's label
       const headerLi = document.createElement("li");
       headerLi.textContent = truncateLabel(q.raw ?? q.repr) + ":";
       ul.appendChild(headerLi);
 
-      // error container
       const childUl = document.createElement("ul");
 
-      // query-level errs
       for (const err of q.errors) {
         const li = document.createElement("li");
         li.textContent = `${err.message}`;
         childUl.appendChild(li);
       }
 
-      // term-level errors
       for (const t of q.terms) {
         for (const err of t.errors) {
           const li = document.createElement("li");
@@ -89,8 +73,6 @@ const frontmatter = { title: "ilo Muni" };
       dumpErrors(queries);
     } catch (err) {
       console.error("Couldn't update chart!", err);
-
-      $.errorBin.innerHTML = "";
       $.errorBin.textContent = `Something went wrong! ${err}`;
       $.errorer.style.visibility = "visible";
     } finally {
@@ -98,15 +80,10 @@ const frontmatter = { title: "ilo Muni" };
     }
 
     const graphable = queries.filter((q) => !hasError(q));
-    const query = graphable.map((q) => q.repr).join(", ");
-
-    // some params get changed by the query itself
-    // this mutates the UI's params, so fetch them again
-    let usedParams = getPageParams();
-    usedParams.query = query; // may be mutated independently
-
     if (graphable.length > 0) {
-      toURLParams(usedParams);
+      const currentParams = getPageParams();
+      currentParams.query = graphable.map((q) => q.repr).join(", ");
+      toURLParams(currentParams);
     }
     countQuery();
   }

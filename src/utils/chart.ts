@@ -1,6 +1,6 @@
 import { htmlLegendPlugin, crossHairPlugin } from "@utils/plugins";
-import { FORMATTERS } from "@utils/ui.ts";
-import { FIELDS, SCALES } from "@utils/constants.ts";
+import { getChartStyles } from "@utils/ui.ts";
+import { FIELDS } from "@utils/constants.ts";
 import { truncateLabel } from "@utils/other.ts";
 import { parseInput, hasError } from "@utils/input";
 import { resolveQuery } from "@utils/sqlite";
@@ -31,6 +31,7 @@ export class UsageChart {
   // it's caller's responsibility to ensure that Params is coherent
   async update(pParams: Partial<Params>): Promise<Query[]> {
     const params = makeParams(pParams);
+    const styles = getChartStyles(params);
 
     const queries = await parseInput(params.query!);
     await Promise.all(queries.map((query) => resolveQuery(query, params)));
@@ -42,18 +43,17 @@ export class UsageChart {
     }
 
     let epsilon = 0;
-    if (SCALES[params.scale!].axis === "logarithmic") {
+    if (styles.axis === "logarithmic") {
       epsilon = adjustZeroLogScale(graphable, params.field!);
     }
 
-    const datasets = await this.buildData(graphable);
+    const datasets = await this.buildData(params, graphable);
     const options = await this.buildConfig(params, epsilon);
 
     if (!this.chart) {
       this.chart = new Chart(this.canvas, {
         type: "line",
         data: { datasets },
-        // @ts-expect-error: what does it even want
         options,
         plugins: [htmlLegendPlugin, crossHairPlugin],
       });
@@ -61,23 +61,31 @@ export class UsageChart {
     }
 
     this.chart.data.datasets = datasets;
-    // @ts-expect-error: what does it even want
     this.chart.options = options;
     this.chart.update();
 
     return queries;
   }
 
-  async buildData(queries: Query[]) {
-    return queries.map((q) => ({
-      label: q.repr,
-      data: q.data,
-    }));
+  async buildData(params: Params, queries: Query[]) {
+    const styles = getChartStyles(params);
+
+    return queries.map((q, i) => {
+      let fill = styles.fill;
+      if (styles.stacked && i === 0 && fill === "-1") {
+        fill = "origin";
+      }
+      return {
+        label: q.repr,
+        data: q.data,
+        fill,
+      };
+    });
   }
 
   async buildConfig(params: Params, epsilon: number) {
-    const scale = SCALES[params.scale];
     const field = params.field;
+    const styles = getChartStyles(params);
     const useHtmlLegend = !!document.getElementById("usageLegend");
 
     const config = {
@@ -112,30 +120,18 @@ export class UsageChart {
             ) {
               const tick = ticks[index];
               const date = new Date(tick.value);
-
-              // const last = ticks.length - 1;
-              // if (index == 0 || index == last) {
-              //   return `${date.toLocaleString("default", { month: "short" })} ${date.getFullYear()}`;
-              // }
-
-              // null ticks aren't drawn at all; empty string draws a tick and grid line
-              return tick.major ? date.getFullYear() : null; // : date.toLocaleString("default", { month: "short" });
+              return tick.major ? date.getFullYear() : null;
             },
           },
           border: {
             width: 2,
             color: "#9e9e9e",
           },
-          // beforeFit: function (axis) {
-          //   // @ts-expect-error
-          //   let lbs: string[] = axis.chart.config.data.labels!;
-          //   let len = lbs.length - 1;
-          //   axis.ticks.push({ value: len, label: lbs[len] });
-          // },
         },
         y: {
-          type: scale.axis,
+          type: styles.axis,
           axis: "y",
+          stacked: styles.stacked,
           suggestedMin: 0,
           grid: {
             color: "#EAEAEA",
@@ -147,7 +143,7 @@ export class UsageChart {
             display: false,
           },
           ticks: {
-            callback: FORMATTERS[scale.axisNums],
+            callback: styles.chartFormatter,
           },
         },
       },
@@ -182,16 +178,28 @@ export class UsageChart {
             a: TooltipItem<keyof ChartTypeRegistry>,
             b: TooltipItem<keyof ChartTypeRegistry>,
           ): number {
-            // @ts-expect-error: why let me reference the config then
+            if (styles.stacked) {
+              return b.datasetIndex - a.datasetIndex;
+            }
             const key = a.chart.config._config!.options.parsing.yAxisKey;
-
-            // @ts-expect-error: it doesn't know about `raw`
             return b.raw[key] - a.raw[key];
-            // TODO: order by shown field
           },
           callbacks: {
             label: (ctx: TooltipItem<keyof ChartTypeRegistry>) =>
-              formatLabel(ctx, FORMATTERS[scale.tooltipNums], epsilon),
+              formatLabel(ctx, styles.tooltipFormatter, epsilon),
+            footer: (items: TooltipItem<keyof ChartTypeRegistry>[]) => {
+              if (!styles.stacked || items.length === 0) return "";
+              const key: Field =
+                items[0].chart.config._config!.options.parsing.yAxisKey;
+              // const field: string = FIELDS[key]["label"].toLowerCase();
+              let sum = 0;
+              for (const item of items) {
+                sum += item.raw[key] - epsilon;
+              }
+              const formattedSum = styles.tooltipFormatter(sum);
+              // return `Total: ${formattedSum} ${field}`;
+              return `Total: ${formattedSum}`;
+            },
           },
         },
       },
@@ -233,13 +241,12 @@ function formatLabel(
   format: FormatterFn,
   epsilon: number,
 ): string {
-  // @ts-expect-error: why let me reference the config then
   const key: Field = ctx.chart.config._config!.options.parsing.yAxisKey;
-  const field: string = FIELDS[key]["label"].toLowerCase();
-  // @ts-expect-error: it doesn't know about `raw`
+  // const field: string = FIELDS[key]["label"].toLowerCase();
   const formattedData = format(ctx.raw[key] - epsilon);
   const truncLabel = truncateLabel(ctx.dataset.label!);
-  const label = `${truncLabel}: ${formattedData} ${field}`;
+  // const label = `${truncLabel}: ${formattedData} ${field}`;
+  const label = `${truncLabel}: ${formattedData}`;
   return label;
 }
 

@@ -1,6 +1,6 @@
-// URL params
 import {
-  SCALES,
+  FUNCS,
+  STYLES,
   SMOOTHERS,
   LENGTHS,
   SMOOTHINGS,
@@ -23,18 +23,34 @@ export const createEnumValidator =
     return null;
   };
 
-export type Stringable = string | number | boolean | bigint | symbol;
+export const createEnumListValidator =
+  <T extends string>(allowed: readonly T[]) =>
+  (value: string | null): T[] | null => {
+    if (value === null) return null;
 
-// user input
-export type Operator = "+" | "-";
+    const members = value.split(",");
+
+    if (
+      members.every((member) => (allowed as readonly string[]).includes(member))
+    ) {
+      return members as T[];
+    }
+
+    return null;
+  };
+
+export type Stringable = string | number | boolean | bigint | symbol;
+export type Operator = "+" | "-" | "/";
 
 export type Length = (typeof LENGTHS)[number];
 export type Attribute = keyof typeof ATTRIBUTES;
 export type AttributeId = (typeof ATTRIBUTES)[Attribute];
 export type Formatter = keyof typeof FORMATTERS;
 export type FormatterFn = (typeof FORMATTERS)[Formatter];
-export type Scale = keyof typeof SCALES;
-export type ScaleData = (typeof SCALES)[Scale];
+export type Func = keyof typeof FUNCS;
+export type Style = keyof typeof STYLES;
+export type Scale = Func;
+export type FuncData = (typeof FUNCS)[Func];
 export type LengthParam = (typeof LENGTHS)[number];
 export type Smoother = keyof typeof SMOOTHERS;
 export type Smoothing = (typeof SMOOTHINGS)[number];
@@ -66,8 +82,12 @@ export interface Term {
   len: Length; // how many words are in the term
   attr: Attribute; // what context to search the term in
   attrId: AttributeId; // same but as id
-  operator: Operator | null; // how the current term connects to the previous term
-  hasWildcard: boolean; // whether a single * exists in raw/
+  operator: Operator | null; // how the current term connects to surrounding terms
+  openParens: number; // # of '(' before term
+  closeParens: number; // # of ')' after term
+  hasWildcard: boolean; // whether a single * exists in raw
+  isConstant: boolean; // whether this term is a number
+  constantValue?: number; // value of constant if provided
 
   errors: QueryError[];
   data: Row[];
@@ -79,13 +99,14 @@ export interface Query {
   repr: string; // to be printed later
 
   terms: Term[];
-  errors: QueryError[]; // if len(error) is > 1, only `raw` may have a value
+  errors: QueryError[]; // if len(error) is >= 1, only `raw` may have a value
   data: Row[];
 }
 
 export interface Params {
   query: string;
-  scale: Scale;
+  funcs: Func[];
+  styles: Style[];
   field: Field;
   smoother?: Smoother;
   smoothing?: number;

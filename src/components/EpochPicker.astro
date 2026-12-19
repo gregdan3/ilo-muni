@@ -4,46 +4,80 @@ import { makeAugust } from "@utils/other";
 export interface EpochPickerConfig {
   startYear: number;
   endYear: number;
-  renderAs: "date" | "age";
-  // TODO: age is wrong if you specify a different range
   valueYear: number;
-  allTime: boolean;
   id: string;
 }
 
-const {
-  startYear,
-  endYear,
-  valueYear,
-  renderAs,
-  allTime = false,
-  id,
-} = Astro.props as EpochPickerConfig;
-const dates = Array.from({ length: endYear - startYear + 1 }, (_, i) =>
-  makeAugust(startYear + i),
-);
+const { startYear, endYear, valueYear, id } = Astro.props as EpochPickerConfig;
 
-const valueDate = makeAugust(valueYear);
+const years: number[] = [];
+for (let y = startYear; y <= endYear; y++) {
+  years.push(y);
+}
 ---
 
-<select id={id}>
-  {
-    dates.map((date, index) => (
-      <option
-        value={date.getTime() / 1000}
-        selected={date.getTime() === valueDate.getTime()}
-      >
-        {renderAs === "date"
-          ? `${date.getUTCFullYear()}`
-          : `${index} years old`}
-      </option>
-    ))
+<div class="epoch-picker">
+  <select class="epoch-select" id={id} name={id}>
+    {
+      years.map((y) => {
+        const ts = makeAugust(y).getTime() / 1000;
+        return (
+          <option value={ts} selected={y === valueYear}>
+            {y}
+          </option>
+        );
+      })
+    }
+  </select>
+</div>
+
+<style>
+  .epoch-picker {
+    display: inline-flex;
+    align-items: center;
   }
-  {
-    allTime && (
-      <option value={0} selected={0 === valueYear}>
-        All Time
-      </option>
-    )
+
+  .epoch-select {
+    padding: 0.2rem 0.25rem;
+    font-size: 0.8125rem;
+    line-height: 1;
+    border: none;
+    background: transparent;
+    color: #333;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: center;
+    outline: none;
+    appearance: base-select;
   }
-</select>
+
+  /* a bunch of these just don't work in firefox 
+   * because fuck you */
+  .epoch-select::picker(select) {
+    appearance: base-select;
+    max-block-size: 10lh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    margin: 0;
+    padding: 0;
+  }
+  .epoch-select::picker-icon {
+    display: none;
+  }
+
+  option::checkmark {
+    display: none;
+  }
+
+  option:checked {
+    background: #e8f0fe;
+    color: #1a73e8;
+  }
+
+  .epoch-select:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    color: #888;
+  }
+</style>

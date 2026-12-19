@@ -1,4 +1,4 @@
-import type { Row, Field } from "@utils/types.ts";
+import type { Field, Row, Params } from "@utils/types.ts";
 
 type ScalerFn = (rows: Row[], totals: Row[], key: Field) => Row[];
 
@@ -52,12 +52,10 @@ const normalizedScale: ScalerFn = (
     return rows.map((row: Row): Row => ({ ...row, [key]: 0 }));
   }
 
-  return rows.map(
-    (row: Row): Row => ({
-      ...row,
-      [key]: (row[key] - min) / (max - min),
-    }),
-  );
+  return rows.map((row: Row): Row => ({
+    ...row,
+    [key]: (row[key] - min) / (max - min),
+  }));
 };
 
 const normalizedRelativeScale: ScalerFn = (
@@ -65,6 +63,9 @@ const normalizedRelativeScale: ScalerFn = (
   totals: Row[],
   key: Field,
 ): Row[] => normalizedScale(relativeScale(rows, totals, key), totals, key);
+
+const normalizedCumulativeScale: ScalerFn = (rows, totals, key) =>
+  normalizedScale(cumulativeScale(rows, totals, key), totals, key);
 
 const derivativeScale: ScalerFn = (
   rows: Row[],
@@ -116,7 +117,7 @@ const cumulativeScale: ScalerFn = (
   });
 };
 
-const cumulativeRelativeScale: ScalerFn = (
+const relativeCumulativeScale: ScalerFn = (
   rows: Row[],
   totals: Row[],
   key: Field,
@@ -127,11 +128,12 @@ const cumulativeRelativeScale: ScalerFn = (
     key,
   );
 
-const normalizedCumulativeScale: ScalerFn = (
+const normalizedRelativeCumulativeScale: ScalerFn = (
   rows: Row[],
   totals: Row[],
   key: Field,
-): Row[] => normalizedScale(cumulativeScale(rows, totals, key), totals, key);
+): Row[] =>
+  normalizedScale(relativeCumulativeScale(rows, totals, key), totals, key);
 
 const absoluteEntropyScale: ScalerFn = (
   rows: Row[],
@@ -165,12 +167,10 @@ const absoluteZScoreScale: ScalerFn = (
   const average = getTotalOfRow(rows, key) / rows.length;
   const stdDeviation = getStandardDeviation(rows, average, key);
 
-  return rows.map(
-    (row: Row): Row => ({
-      ...row,
-      [key]: (row[key] - average) / stdDeviation,
-    }),
-  );
+  return rows.map((row: Row): Row => ({
+    ...row,
+    [key]: (row[key] - average) / stdDeviation,
+  }));
 };
 
 const relativeZScoreScale: ScalerFn = (
@@ -179,24 +179,19 @@ const relativeZScoreScale: ScalerFn = (
   key: Field,
 ): Row[] => absoluteZScoreScale(relativeScale(rows, totals, key), totals, key);
 
-export const scaleFunctions: {
-  [key: string]: ScalerFn;
-} = {
-  abs: absoluteScale,
+export const scalingFunctions: { [key: string]: ScalerFn } = {
+  "": absoluteScale,
   rel: relativeScale,
-  logabs: absoluteScale,
-  logrel: relativeScale,
-  normabs: normalizedScale,
-  normrel: normalizedRelativeScale,
-  deriv1: derivativeScale,
-  deriv2: secondDerivativeScale,
-  relderiv1: relativeDerivativeScale,
-  relderiv2: relativeSecondDerivativeScale,
-  cmsum: cumulativeScale,
-  cmrel: cumulativeRelativeScale,
-  logcm: cumulativeScale,
-  normcm: normalizedCumulativeScale,
-  entropy: absoluteEntropyScale,
-  relentropy: relativeEntropyScale,
-  zscore: relativeZScoreScale,
+  cml: cumulativeScale,
+  norm: normalizedScale,
+  "rel,cml": relativeCumulativeScale,
+  "rel,norm": normalizedRelativeScale,
+  "cml,norm": normalizedCumulativeScale,
+  "rel,cml,norm": normalizedRelativeCumulativeScale,
 };
+
+export function getScalingFunction(params: Params): ScalerFn {
+  const items = params.funcs.filter((i) => i !== "log");
+  const key = items.join(",");
+  return scalingFunctions[key];
+}

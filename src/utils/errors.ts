@@ -69,7 +69,7 @@ export const ERRORS: Record<string, QueryError> = {
     result: "warn", // no graph, but preserve url
   },
   NoSetMath: {
-    message: "Cannot add or subtract authors (can't do set math on integers)",
+    message: "Operation not supported on authors (no set math)",
     result: "warn", // ditto
   },
 };

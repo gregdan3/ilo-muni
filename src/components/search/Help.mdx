@@ -7,36 +7,36 @@ import { Icon } from "astro-icon/components";
   ilo Muni: graph Toki Pona's words over time
 </h1>
 
-This is **ilo Muni pi mute nimi**, a graphing tool that shows you how the words
-in [the constructed language Toki Pona](https://tokipona.net) are used by its
-community! It works a lot like
-[Google Ngrams](https://books.google.com/ngrams/).
+This is **ilo Muni**, a graphing tool that shows you how
+[the Toki Pona constructed language](https://tokipona.net) is used by its
+community! The graph works a lot like
+[Google Ngrams](https://books.google.com/ngrams/), but with even more settings.
 
-The section below is a quick reference for how to use the tool. For more detail,
-[see the help page.](/help) If you're unsure what to look for, get a random
-query with the <Icon name="mingcute:refresh-3-line" /> refresh button!
+The following is a quick usage guide. For more detail,
+[see the help page.](/help) If you're unsure what to do, get a random query with
+this button: <Icon name="mingcute:random-line" />
 
 <h3 style="margin-bottom: 0; line-height: 0.5em;">Search</h3>
 
-- Search **1 to 6 word terms**: `toki pona`
-- Search **multiple terms** with commas: `soweli, waso`
-- Search **sentence parts**: `taso_start, toki_full`
-- All parts: `start`, `end`, `inner`, `full`, `short`, `long`
-- Search **top matching terms** with wildcards: `ona *, t*i p*a`
-- **Add** and **subtract** terms: `ale + ali, toki - toki pona`
-- Put it together: `toki - toki_inner, taso *_start`
+- **1 to 6 word terms**: `toki pona`
+- **Multiple terms**: `soweli, waso`
+- **Sentence parts**: `toki_start, toki_full`
+  - Sentence place: `start` `end` `inner` `full`
+  - Sentence length: `short` `long`
+- **Top terms** with wildcards: `ona *, t*i p*a, mu*`
+- **Add** and **subtract**: `ale + ali, toki - toki pona`
+- Combine these: `toki - toki_inner, taso *_start`
 
 <h3 style="margin-bottom: 0; line-height: 0.5em;">Options</h3>
 
-- **Relative+Hits**: What % of all terms are this term?
-- **Absolute+Hits**: How many times did this term appear?
-- **Relative+Authors**: What % of authors used this term?
-- **Absolute+Authors**: How many authors used this term?
-- **Smoothing**: Average neighbors to smooth noisy graphs
+- **Relative+Hits**: Each month, what percent of the language is this term?
+- **Hits**: Each month, how many times has this term appeared?
+- **Cumulative+Hits**: To date, how many times has this term appeared?
+- **Authors**: How many authors used this term?
+- **Relative+Authors**: What percentage of authors used this term?
 
 <h3 style="margin-bottom: 0; line-height: 0.5em;">Buttons</h3>
 
-- <Icon name="mingcute:question-line" />: Open this help dialog
 - <Icon name="mingcute:tool-line" />: Show advanced options
 - <Icon name="mingcute:copy-line" />: Copy the current URL
-- <Icon name="mingcute:refresh-3-line" />: Get a random sample search
+- <Icon name="mingcute:random-line" />: Get a random sample search

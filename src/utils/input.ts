@@ -1,14 +1,6 @@
-import {
-  TERM_RE,
-  TOKEN_DELIMS_RE,
-  TERM_DELIMS_RE,
-  ATTRIBUTES,
-} from "@utils/constants";
+import { TERM_RE, TOKEN_DELIMS_RE, ATTRIBUTES } from "@utils/constants";
 import { fetchTopTerms } from "@utils/sqlite";
-import { consoleLogAsync } from "@utils/debug";
-
 import type { Operator, Term, Query, Attribute } from "@utils/types";
-
 import { makeError } from "@utils/errors";
 import type { QueryError } from "@utils/errors";
 
@@ -32,9 +24,12 @@ export function queryRepr(terms: Term[]): string;
 export function queryRepr(arg: Query | Term[]): string {
   const terms = Array.isArray(arg) ? arg : arg.terms;
   return terms
-    .map((term) =>
-      term.operator ? term.operator + " " + term.repr : term.repr,
-    )
+    .map((term) => {
+      const opStr = term.operator ? term.operator + " " : "";
+      const openStr = "(".repeat(term.openParens || 0);
+      const closeStr = ")".repeat(term.closeParens || 0);
+      return `${opStr}${openStr}${term.repr}${closeStr}`;
+    })
     .join(" ");
 }
 
@@ -61,12 +56,6 @@ async function expandWildcardQuery(query: Query): Promise<Query[]> {
     query.errors.push(error);
     return [query];
   }
-
-  // if (wildcardTerms.length === 0) {
-  //   error = makeError("NoWildcard", { wildcard: wildcardTerm.repr });
-  //   query.errors.push(error);
-  //   return [query];
-  // }
 
   const wildcardTerm = wildcardTerms[0];
   const topTerms = await fetchTopTerms(wildcardTerm);
@@ -96,58 +85,193 @@ async function expandWildcardQuery(query: Query): Promise<Query[]> {
   });
 }
 
-function parseTerm(input: string): Term {
-  const raw = input;
-  let rawAttr: string = "";
-  let attr: Attribute = "";
-  let operator: Operator | null = null;
-  let hasWildcard = false;
-  const errors: QueryError[] = [];
-
-  let error: QueryError;
-
-  let tokens: string[] = input.split(TOKEN_DELIMS_RE);
-  tokens = tokens
+function parseTerms(queryStr: string): Term[] {
+  const tokens = queryStr
+    .split(TOKEN_DELIMS_RE)
     .map((token) => token?.trim())
     .filter((token) => token !== undefined && token.length > 0);
-  const tokensLen = tokens.length - 1; // for indexing
-  const termTokens: string[] = [];
 
-  for (let [index, token] of tokens.entries()) {
-    if (token === "+" || token === "-") {
-      if (operator !== null) {
-        error = makeError("DuplicateOperator", { token, operator }, index);
+  const terms: Term[] = [];
+  let currentOperator: Operator | null = null;
+  let currentOpenParens = 0;
+  let currentTokens: string[] = [];
+  let errors: QueryError[] = [];
+
+  let openParenCount = 0;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+
+    if (token === "(") {
+      if (currentTokens.length > 0) {
+        // spare/mismatched paren
+        const error = makeError("InvalidToken", { token }, i);
         errors.push(error);
-        continue;
+      } else {
+        currentOpenParens++;
+        openParenCount++;
       }
-      // TODO: order?
-      operator = token;
       continue;
     }
 
+    if (token === "+" || token === "-" || token === "/") {
+      if (
+        currentTokens.length === 0 &&
+        terms.length === 0 &&
+        currentOpenParens === 0
+      ) {
+        // leading div operator
+        if (token === "/") {
+          const error = makeError("InvalidToken", { token }, i);
+          errors.push(error);
+        } else {
+          currentOperator = token as Operator;
+        }
+        continue;
+      }
+      if (currentTokens.length === 0) {
+        if (currentOperator !== null) {
+          const error = makeError(
+            "DuplicateOperator",
+            { token, operator: currentOperator },
+            i,
+          );
+          errors.push(error);
+        } else {
+          currentOperator = token as Operator;
+        }
+        continue;
+      }
+
+      const term = buildTermFromTokens(
+        currentTokens,
+        currentOperator,
+        currentOpenParens,
+        0,
+        errors,
+        i,
+      );
+      terms.push(term);
+
+      currentOperator = token as Operator;
+      currentOpenParens = 0;
+      currentTokens = [];
+      errors = [];
+      continue;
+    }
+
+    if (token === ")") {
+      openParenCount--;
+      if (openParenCount < 0) {
+        const error = makeError("InvalidToken", { token }, i);
+        errors.push(error);
+        openParenCount = 0;
+      } else if (currentTokens.length > 0) {
+        const term = buildTermFromTokens(
+          currentTokens,
+          currentOperator,
+          currentOpenParens,
+          1,
+          errors,
+          i,
+        );
+        terms.push(term);
+
+        currentOperator = null;
+        currentOpenParens = 0;
+        currentTokens = [];
+        errors = [];
+      } else if (terms.length > 0) {
+        terms[terms.length - 1].closeParens++;
+      }
+      continue;
+    }
+
+    // remainder is a term
+    currentTokens.push(token);
+  }
+
+  if (currentTokens.length > 0) {
+    const term = buildTermFromTokens(
+      currentTokens,
+      currentOperator,
+      currentOpenParens,
+      0,
+      errors,
+      tokens.length - 1,
+    );
+    terms.push(term);
+  }
+
+  if (openParenCount !== 0) {
+    const parenErr = makeError("InvalidToken", { token: "(" }, tokens.length);
+    if (terms.length > 0) {
+      terms[terms.length - 1].errors.push(parenErr);
+    }
+  }
+
+  return terms;
+}
+
+function buildTermFromTokens(
+  termTokens: string[],
+  operator: Operator | null,
+  openParens: number,
+  closeParens: number,
+  inheritedErrors: QueryError[],
+  baseIndex: number,
+): Term {
+  const errors: QueryError[] = [...inheritedErrors];
+  let rawAttr = "";
+  let attr: Attribute = "";
+  let hasWildcard = false;
+  let isConstant = false;
+  let constantValue: number | undefined;
+
+  const raw = termTokens.join(" ");
+
+  if (termTokens.length === 1 && /^\d+(?:\.\d+)?$/.test(termTokens[0])) {
+    isConstant = true;
+    constantValue = Number(termTokens[0]);
+    return {
+      raw,
+      repr: raw,
+      text: raw,
+      len: 1,
+      attr: "",
+      attrId: ATTRIBUTES[""],
+      operator,
+      openParens,
+      closeParens,
+      hasWildcard: false,
+      isConstant,
+      constantValue,
+      errors,
+      data: [],
+    };
+  }
+
+  const processedTokens: string[] = [];
+  const tokensLen = termTokens.length - 1;
+
+  for (let index = 0; index <= tokensLen; index++) {
+    let token = termTokens[index];
+
     if (token.includes("*")) {
       if (token.startsWith("*") && index === 0) {
-        error = makeError("LeadingWildcard", {}, index);
+        const error = makeError("LeadingWildcard", {}, baseIndex + index);
         errors.push(error);
       }
-      // >1 wildcard per term is fine
-      // more than one per query is not
-      // if (hasWildcard === true) {
-      //   error = makeError("DuplicateWildcard", {}, index);
-      //   errors.push(error);
-      // }
       hasWildcard = true;
     }
 
     if (token.includes("_")) {
       if (index !== tokensLen) {
-        // attr must be on last token of term
-        error = makeError("EarlyAttribute", { token }, index);
+        const error = makeError("EarlyAttribute", { token }, baseIndex + index);
         errors.push(error);
       }
       if (token.at(-1) === "_") {
-        // can't be empty
-        error = makeError("EmptyAttribute", { token }, index);
+        const error = makeError("EmptyAttribute", { token }, baseIndex + index);
         errors.push(error);
       }
       const iAttr = token.indexOf("_") + 1;
@@ -155,25 +279,30 @@ function parseTerm(input: string): Term {
       if (rawAttr in ATTRIBUTES) {
         attr = rawAttr as Attribute;
       } else {
-        error = makeError("InvalidAttribute", { attr: rawAttr, token }, index);
+        const error = makeError(
+          "InvalidAttribute",
+          { attr: rawAttr, token },
+          baseIndex + index,
+        );
         errors.push(error);
       }
-      // the only time token will be redefined
       token = token.substring(0, iAttr - 1);
     }
+
     if (!TERM_RE.test(token)) {
-      error = makeError("InvalidToken", { token }, index);
+      const error = makeError("InvalidToken", { token }, baseIndex + index);
       errors.push(error);
     }
 
-    termTokens.push(token);
+    processedTokens.push(token);
   }
 
-  const text = termTokens.join(" ");
-  const len = termTokens.length;
+  const text = processedTokens.join(" ");
+  const len = processedTokens.length as any;
   const repr = termRepr(text, attr);
   const attrId = ATTRIBUTES[attr];
-  const term: Term = {
+
+  return {
     raw,
     repr,
     text,
@@ -181,27 +310,16 @@ function parseTerm(input: string): Term {
     attr,
     attrId,
     operator,
+    openParens,
+    closeParens,
     hasWildcard,
+    isConstant: false,
     errors,
     data: [],
   };
-  return term;
-}
-
-function parseTerms(query: string): Term[] {
-  const rawTerms = query.split(TERM_DELIMS_RE);
-  const terms = rawTerms
-    .map((term) => parseTerm(term))
-    .filter((term) => term !== undefined && term !== null && term!.len > 0);
-
-  return terms;
 }
 
 function cleanQuery(input: string): string {
-  // NOTE: used to remove consecutive duplicates, but stopped
-  // because it would destroy attributes
-  // NOTE: UCSUR text is not reduced without the Unicode flag (intended)
-  // text = text.replace(/(.)\1+/g, "$1");
   return input
     .trim()
     .split(" ")
@@ -219,7 +337,6 @@ function parseQuery(input: string): Query {
 
   const terms = parseTerms(input);
   const repr = queryRepr(terms);
-  // const errors = terms.flatMap((t) => t.errors);
   const query: Query = {
     raw,
     repr,
@@ -229,6 +346,7 @@ function parseQuery(input: string): Query {
   };
   return query;
 }
+
 function parseQueries(input: string): Query[] {
   const queries: Query[] = [];
 
@@ -244,7 +362,7 @@ export async function parseInput(input: string): Promise<Query[]> {
   const parsed = parseQueries(input);
   const expanded: Query[] = [];
 
-  // if the wildcards expand successfully, their originals will be thrown out
+  // if wildcards expand successfully, their originals will be thrown out
   for (const q of parsed) {
     if (hasWildcard(q) && !hasError(q)) {
       expanded.push(...(await expandWildcardQuery(q)));

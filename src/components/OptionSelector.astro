@@ -1,0 +1,223 @@
+---
+import { Icon } from "astro-icon/components";
+
+export interface ChartDataOption {
+  label: string;
+  hidden?: boolean;
+  advanced?: boolean;
+  icon?: string;
+}
+
+export interface ChartDataSelectorConfig {
+  options: Record<string, ChartDataOption>;
+  selected?: string[];
+  id: string;
+  label?: string;
+  exclusive?: boolean;
+}
+
+const {
+  options,
+  selected = [],
+  id,
+  label = "",
+  exclusive = false,
+} = Astro.props as ChartDataSelectorConfig;
+---
+
+<fieldset class={`selector ${exclusive ? "exclusive" : ""}`} id={id}>
+  {label && <legend>{label}</legend>}
+  <div class="options-group">
+    {
+      Object.entries(options)
+        .filter(([key, option]) => option.hidden !== true)
+        .map(([key, option]) => (
+          <label
+            class={`option ${option.advanced ? "advanced nodisplay" : ""}`}
+          >
+            <input
+              type={exclusive ? "radio" : "checkbox"}
+              name={id}
+              value={key}
+              checked={exclusive ? selected[0] === key : selected.includes(key)}
+            />
+            <span>
+              {option.icon && <Icon name={option.icon} class="option-icon" />}
+              {option.label}
+            </span>
+          </label>
+        ))
+    }
+  </div>
+</fieldset>
+
+<style>
+  .selector {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    border: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .selector legend {
+    float: left;
+    margin: 0;
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #333;
+    white-space: nowrap;
+  }
+
+  .options-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+  }
+
+  .option {
+    display: flex;
+    position: relative;
+    cursor: pointer;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+  }
+
+  .option:not(.nodisplay) ~ .option:not(.nodisplay) {
+    margin-top: -1px;
+  }
+
+  :global(.nodisplay) {
+    display: none !important;
+  }
+
+  .option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .option span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.25rem;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    text-align: left;
+    border: 1px solid #ccc;
+    border-radius: 0.25rem;
+    user-select: none;
+    background: #fcfcfc;
+    color: #333;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .option-icon {
+    width: 0.9em;
+    height: 0.9em;
+    flex-shrink: 0;
+  }
+
+  .option input:checked + span {
+    background: #e8f0fe;
+    color: #1a73e8;
+    border-color: #1a73e8;
+    font-weight: 600;
+    z-index: 1;
+  }
+
+  .option input:focus-visible + span {
+    outline: 2px solid #1a73e8;
+    outline-offset: 1px;
+    z-index: 2;
+  }
+
+  .option input:disabled + span {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: #eee;
+    border-color: #ccc;
+    color: #888;
+  }
+
+  .option:has(input:disabled) {
+    cursor: not-allowed;
+  }
+
+  /* Any visible option that is preceded by another visible option loses top radius */
+  .option:not(.nodisplay) ~ .option:not(.nodisplay) span {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  /* Any visible option that is followed by another visible option loses bottom radius */
+  .option:not(.nodisplay):has(~ .option:not(.nodisplay)) span {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+</style>
+
+<script>
+  let wasCheckedPreClick = false;
+
+  document.addEventListener("pointerdown", (e) => {
+    const label = (e.target as HTMLElement).closest(
+      ".selector.exclusive .option",
+    );
+    if (!label) {
+      wasCheckedPreClick = false;
+      return;
+    }
+    const input = label.querySelector<HTMLInputElement>("input[type='radio']");
+    wasCheckedPreClick = input ? input.checked : false;
+  });
+
+  document.addEventListener("click", (e) => {
+    const label = (e.target as HTMLElement).closest(
+      ".selector.exclusive .option",
+    );
+    if (!label) return;
+
+    const selector = label.closest(".selector.exclusive");
+    if (!selector) return;
+
+    const visibleInputs = Array.from(
+      selector.querySelectorAll<HTMLInputElement>(
+        ".option:not(.nodisplay) input[type='radio']",
+      ),
+    );
+
+    if (visibleInputs.length !== 2) return;
+
+    const clickedInput = label.querySelector<HTMLInputElement>(
+      "input[type='radio']",
+    );
+    if (!clickedInput) return;
+
+    if (wasCheckedPreClick) {
+      const otherInput = visibleInputs.find((i) => i !== clickedInput);
+      if (otherInput) {
+        otherInput.checked = true;
+        otherInput.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+  });
+</script>

@@ -1,17 +1,38 @@
-// @ts-expect-error: no types for -more module
 import domtoimage from "dom-to-image-more";
-import type { Scale, UnitTime } from "@utils/types";
-import { SCALES, UNIT_TIMES } from "@utils/constants";
+import type { Scale, UnitTime, Style } from "@utils/types";
+import { UNIT_TIMES, FUNCS, STYLES } from "@utils/constants";
+import type { Params } from "@utils/types";
 
-export function shouldDisableScale(scale: Scale | undefined) {
-  return scale && SCALES[scale] && SCALES[scale].sums;
+export function getEffectiveFuncs(funcs: Scale[] | undefined): Scale[] {
+  if (!funcs || funcs.length === 0) return ["abs" as Scale];
+  const hasBase =
+    funcs.includes("rel" as Scale) || funcs.includes("norm" as Scale);
+  if (!hasBase) {
+    return ["abs" as Scale, ...funcs];
+  }
+  return funcs;
 }
+
 export function shouldDisableSmoothing(
-  scale: Scale | undefined,
+  funcs: Scale[] | undefined,
   unit: UnitTime | undefined,
 ) {
-  return (
-    !!scale && !!unit && SCALES[scale].smoothable && UNIT_TIMES[unit].smoothable
+  if (!unit || !UNIT_TIMES[unit].smoothable) return false;
+  const effective = getEffectiveFuncs(funcs);
+  return effective.some(
+    (f) => FUNCS[f as keyof typeof FUNCS]?.smoothable === true,
+  );
+}
+
+export function areFuncsSums(funcs: Scale[] | undefined): boolean {
+  const effective = getEffectiveFuncs(funcs);
+  return effective.some((f) => FUNCS[f as keyof typeof FUNCS]?.sums === true);
+}
+
+export function areFuncsSmoothable(funcs: Scale[] | undefined): boolean {
+  const effective = getEffectiveFuncs(funcs);
+  return effective.every(
+    (f) => FUNCS[f as keyof typeof FUNCS]?.smoothable !== false,
   );
 }
 
@@ -127,6 +148,12 @@ export function fetchElems<T extends Record<string, readonly [string, any]>>(
   return out;
 }
 
+export function getFieldsetValues<T extends string>(el: HTMLElement): T[] {
+  return [...el.querySelectorAll<HTMLInputElement>("input:checked")].map(
+    (input) => input.value as T,
+  );
+}
+
 export function formatInteger(n: number): string {
   const suffixes = ["", "K", "M", "B", "T"];
   const tier = (Math.log10(Math.abs(n)) / 3) | 0;
@@ -170,3 +197,45 @@ export const FORMATTERS = {
   longPercent: (n: number) => formatPercentage(n, 5),
   int: formatInteger,
 } as const;
+
+export function getChartStyles(params: Params) {
+  const effectiveFuncs = getEffectiveFuncs(params.funcs);
+  const funcs = effectiveFuncs.map((func) => FUNCS[func]);
+
+  const axis = funcs.some((func) => func.axis === "logarithmic")
+    ? "logarithmic"
+    : "linear";
+
+  const norm = effectiveFuncs.includes("norm" as Scale);
+  const rel = effectiveFuncs.includes("rel" as Scale);
+  const defaults = FUNCS.abs;
+
+  const axisNums = norm
+    ? FUNCS.norm.axisNums
+    : rel
+      ? FUNCS.rel.axisNums
+      : defaults.axisNums;
+
+  const tooltipNums = norm
+    ? FUNCS.norm.tooltipNums
+    : rel
+      ? FUNCS.rel.tooltipNums
+      : defaults.tooltipNums;
+
+  const userStyles = params.styles ?? [];
+  const hasArea = userStyles.includes("area" as Style);
+  const stacked = userStyles.includes("stack" as Style);
+
+  let fill: boolean | string = false;
+  if (hasArea) {
+    fill = stacked ? STYLES.stack.fill : STYLES.area.fill;
+  }
+
+  return {
+    axis,
+    chartFormatter: FORMATTERS[axisNums],
+    tooltipFormatter: FORMATTERS[tooltipNums],
+    stacked,
+    fill,
+  };
+}
