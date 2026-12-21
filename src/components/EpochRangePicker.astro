@@ -22,59 +22,52 @@ if (!endValueYear) {
 ---
 
 <div class="epoch-range-picker">
-  <div class="epoch-range-box">
-    <EpochPicker
-      startYear={startYear}
-      endYear={endYear}
-      valueYear={startValueYear}
-      id={startId}
-    />
-    <span class="range-separator">-</span>
-    <EpochPicker
-      startYear={startYear}
-      endYear={endYear}
-      valueYear={endValueYear}
-      id={endId}
-    />
-  </div>
+  <EpochPicker
+    startYear={startYear}
+    endYear={endYear}
+    valueYear={startValueYear}
+    id={startId}
+  />
+  <span class="range-separator">-</span>
+  <EpochPicker
+    startYear={startYear}
+    endYear={endYear}
+    valueYear={endValueYear}
+    id={endId}
+  />
 </div>
 
 <style>
   .epoch-range-picker {
     display: inline-flex;
     align-items: center;
-  }
-
-  .epoch-range-box {
-    display: inline-flex;
-    align-items: center;
+    height: 1.75rem;
+    padding: 0 0.25rem;
+    font-size: 0.8125rem;
+    font-family: inherit;
     border: 1px solid #ccc;
-    border-radius: 0.25rem;
+    border-radius: 4px;
     background: #fcfcfc;
-    padding: 0.1rem 0.25rem;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+    color: #333;
+    box-sizing: border-box;
     transition:
-      background-color 0.15s ease,
-      border-color 0.15s ease,
-      box-shadow 0.15s ease;
+      border-color 0.15s ease-in-out,
+      box-shadow 0.15s ease-in-out;
   }
 
-  .epoch-range-box:hover {
+  .epoch-range-picker:hover {
     border-color: #999;
   }
 
-  .epoch-range-box:focus-within {
-    outline: 1px solid #1a73e8;
+  .epoch-range-picker:focus-within,
+  .epoch-range-picker:has(.custom-dropdown.open) {
     border-color: #1a73e8;
-    background: #ffffff;
+    outline: 2px solid rgba(26, 115, 232, 0.2);
   }
 
   .range-separator {
-    font-size: 0.8125rem;
-    line-height: 1.2;
-    color: #666;
     user-select: none;
-    padding: 0 0.15rem;
-    font-weight: 500;
+    padding: 0 0.2rem;
+    color: #666;
   }
 </style>

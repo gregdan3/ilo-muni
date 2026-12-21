@@ -45,6 +45,7 @@ if (localParams.query) {
 <style>
   .chart {
     margin: 0.5em auto;
+    width: 100%;
   }
 
   .chart-container {
@@ -68,13 +69,31 @@ if (localParams.query) {
   }
 
   .chart-small .chart-container {
+    height: 35vh;
+    height: 35dvh;
+    min-height: 220px;
     max-height: 320px;
-    aspect-ratio: 2.2 / 1;
   }
 
   .chart-large .chart-container {
-    aspect-ratio: 2.2 / 1;
-    max-height: 48vh;
+    height: 45vh;
+    height: 45dvh;
+    min-height: 280px;
+    max-height: 450px;
+  }
+
+  @media (min-width: 768px) {
+    .chart-small .chart-container {
+      aspect-ratio: 2 / 1;
+      height: auto;
+      max-height: 360px;
+    }
+
+    .chart-large .chart-container {
+      aspect-ratio: 2 / 1;
+      height: auto;
+      max-height: 50vh;
+    }
   }
 </style>
 

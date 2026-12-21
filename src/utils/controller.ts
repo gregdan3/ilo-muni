@@ -100,12 +100,14 @@ const PARAM_BINDINGS: { [K in keyof Params]: ParamBinding<K> } = {
     get: () => Number($.startDropdown.value),
     set: (v) => {
       $.startDropdown.value = String(v);
+      $.startDropdown.dispatchEvent(new Event("change", { bubbles: true }));
     },
   },
   end: {
     get: () => Number($.endDropdown.value),
     set: (v) => {
       $.endDropdown.value = String(v);
+      $.endDropdown.dispatchEvent(new Event("change", { bubbles: true }));
     },
   },
   unit: {
@@ -192,17 +194,19 @@ export function showAdvanced() {
 function boundDatePicker() {
   let start = Number($.startDropdown.value);
   let end = Number($.endDropdown.value);
+
   if (end < start) {
     [start, end] = [end, start];
-    [$.startDropdown.value, $.endDropdown.value] = [String(start), String(end)];
+    PARAM_BINDINGS.start.set(start);
+    PARAM_BINDINGS.end.set(end);
   } else if (end === start) {
     const opts = Array.from($.startDropdown.options, (o) => Number(o.value));
     const idx = opts.indexOf(start);
 
     if (idx < opts.length - 1) {
-      $.endDropdown.value = String(opts[idx + 1]);
+      PARAM_BINDINGS.end.set(opts[idx + 1]);
     } else if (idx > 0) {
-      $.startDropdown.value = String(opts[idx - 1]);
+      PARAM_BINDINGS.start.set(opts[idx - 1]);
     }
   }
 }

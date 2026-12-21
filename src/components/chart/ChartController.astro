@@ -70,6 +70,24 @@ import {
     </div>
 
     <div class="controls-row">
+      <EpochRangePicker
+        startYear={EARLIEST_YEAR}
+        endYear={LATEST_YEAR}
+        startValueYear={defaultYear}
+        startId="startDropdown"
+        endId="endDropdown"
+      />
+
+      <IconButton
+        id="advancedButton"
+        icon="mingcute:tool-line"
+        label="Advanced"
+      />
+      <CopyURLButton />
+      <DownloadImageButton />
+    </div>
+
+    <div class="controls-row">
       <OptionSelector
         id="funcSelector"
         options={FUNCS}
@@ -114,24 +132,6 @@ import {
         selected={defaultSmoother}
         style="nodisplay"
       />
-    </div>
-
-    <div class="controls-row">
-      <EpochRangePicker
-        startYear={EARLIEST_YEAR}
-        endYear={LATEST_YEAR}
-        startValueYear={defaultYear}
-        startId="startDropdown"
-        endId="endDropdown"
-      />
-
-      <IconButton
-        id="advancedButton"
-        icon="mingcute:tool-line"
-        label="Advanced"
-      />
-      <CopyURLButton />
-      <DownloadImageButton />
     </div>
   </form>
 </div>
@@ -183,7 +183,7 @@ import {
   .searchBox {
     flex: 1;
     height: 100%;
-    font-size: 16px;
+    font-size: 0.9rem;
     padding: 0.2rem 0.5rem;
     box-sizing: border-box;
     border: 1px solid var(--border-color, #ccc);
@@ -223,7 +223,7 @@ import {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    gap: 0.3rem;
+    gap: 0.2rem;
   }
   @media (orientation: portrait) and (pointer: none),
     (orientation: portrait) and (pointer: coarse) {

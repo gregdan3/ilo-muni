@@ -16,68 +16,225 @@ for (let y = startYear; y <= endYear; y++) {
 }
 ---
 
-<div class="epoch-picker">
-  <select class="epoch-select" id={id} name={id}>
+<div class="epoch-picker" data-epoch-picker>
+  <select class="epoch-select native-select" id={id} name={id}>
     {
-      years.map((y) => {
-        const ts = makeAugust(y).getTime() / 1000;
-        return (
-          <option value={ts} selected={y === valueYear}>
-            {y}
-          </option>
-        );
-      })
+      years.map((y) => (
+        <option
+          value={makeAugust(y).getTime() / 1000}
+          selected={y === valueYear}
+        >
+          {y}
+        </option>
+      ))
     }
   </select>
+
+  <div class="custom-dropdown">
+    <button type="button" class="custom-dropdown-toggle">{valueYear}</button>
+    <div class="custom-dropdown-menu">
+      {
+        years.map((y) => (
+          <div
+            class={`custom-dropdown-item ${y === valueYear ? "selected" : ""}`}
+            data-value={makeAugust(y).getTime() / 1000}
+          >
+            {y}
+          </div>
+        ))
+      }
+    </div>
+  </div>
 </div>
 
 <style>
   .epoch-picker {
     display: inline-flex;
     align-items: center;
+    position: relative;
+    line-height: 1;
+    height: 1.75rem;
+    padding: 0 0.45rem;
+    font-size: 0.8125rem;
+    font-family: inherit;
+    border: 1px solid #ccc;
+    border-radius: 0.25rem;
+    background: #fcfcfc;
+    color: #333;
+    box-sizing: border-box;
+    transition:
+      border-color 0.15s ease-in-out,
+      box-shadow 0.15s ease-in-out;
   }
 
-  .epoch-select {
-    padding: 0.2rem 0.25rem;
-    font-size: 0.8125rem;
-    line-height: 1;
+  /* When embedded inside an EpochRangePicker, remove outer container border/background */
+  :global(.epoch-range-picker) .epoch-picker {
     border: none;
     background: transparent;
-    color: #333;
+    height: auto;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .epoch-picker:hover {
+    border-color: #999;
+  }
+
+  :global(.epoch-range-picker) .epoch-picker:hover {
+    border-color: transparent;
+  }
+
+  .epoch-picker:focus-within,
+  .epoch-picker:has(.custom-dropdown.open) {
+    border-color: #1a73e8;
+    outline: 2px solid rgba(26, 115, 232, 0.2);
+  }
+
+  :global(.epoch-range-picker) .epoch-picker:focus-within,
+  :global(.epoch-range-picker) .epoch-picker:has(.custom-dropdown.open) {
+    border-color: transparent;
+    outline: none;
+  }
+
+  .epoch-select,
+  .custom-dropdown-toggle {
+    background: transparent;
+    border: none;
+    font-size: 0.8125rem;
     font-family: inherit;
     font-weight: 500;
+    color: inherit;
     cursor: pointer;
-    text-align: center;
-    outline: none;
-    appearance: base-select;
+    padding: 2px;
+    margin: 0;
+    line-height: 1;
+    display: inline-block;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
   }
 
-  /* a bunch of these just don't work in firefox 
-   * because fuck you */
-  .epoch-select::picker(select) {
-    appearance: base-select;
-    max-block-size: 10lh;
+  .epoch-select::-ms-expand {
+    display: none;
+  }
+
+  .epoch-select:focus-visible,
+  .custom-dropdown-toggle:focus-visible {
+    outline: none;
+  }
+
+  .custom-dropdown {
+    display: none;
+    position: relative;
+  }
+
+  .custom-dropdown-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 0.25rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    max-height: 200px;
     overflow-y: auto;
     scrollbar-width: thin;
-    margin: 0;
-    padding: 0;
-  }
-  .epoch-select::picker-icon {
-    display: none;
+    z-index: 1000;
+    min-width: 3.2rem;
+    margin-top: 2px;
   }
 
-  option::checkmark {
-    display: none;
+  .custom-dropdown.open .custom-dropdown-menu {
+    display: block;
   }
 
-  option:checked {
+  .custom-dropdown-item {
+    font-size: 0.8125rem;
+    padding: 0.2rem 0.4rem;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .custom-dropdown-item:hover {
+    background: #f0f0f0;
+  }
+
+  .custom-dropdown-item.selected {
     background: #e8f0fe;
     color: #1a73e8;
+    font-weight: 600;
   }
 
-  .epoch-select:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-    color: #888;
+  @media (min-width: 768px) {
+    .native-select {
+      display: none !important;
+    }
+    .custom-dropdown {
+      display: inline-block;
+    }
   }
 </style>
+
+<script>
+  function initCustomDropdowns() {
+    document
+      .querySelectorAll<HTMLElement>("[data-epoch-picker]")
+      .forEach((picker) => {
+        if (picker.dataset.customInit) return;
+        picker.dataset.customInit = "true";
+
+        const select =
+          picker.querySelector<HTMLSelectElement>(".native-select")!;
+        const dropdown = picker.querySelector<HTMLElement>(".custom-dropdown")!;
+        const toggleBtn = picker.querySelector<HTMLButtonElement>(
+          ".custom-dropdown-toggle",
+        )!;
+        const menu = picker.querySelector<HTMLElement>(
+          ".custom-dropdown-menu",
+        )!;
+
+        toggleBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          document
+            .querySelectorAll(".custom-dropdown.open")
+            .forEach((d) => d !== dropdown && d.classList.remove("open"));
+          dropdown.classList.toggle("open");
+          menu.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+        });
+
+        menu.addEventListener("click", (e) => {
+          const item = (e.target as HTMLElement).closest<HTMLElement>(
+            ".custom-dropdown-item",
+          );
+          if (!item) return;
+
+          select.value = item.dataset.value!;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          dropdown.classList.remove("open");
+        });
+
+        select.addEventListener("change", () => {
+          const opt = select.options[select.selectedIndex];
+          if (opt) toggleBtn.textContent = opt.text;
+          menu.querySelectorAll(".custom-dropdown-item").forEach((item) => {
+            item.classList.toggle(
+              "selected",
+              (item as HTMLElement).dataset.value === select.value,
+            );
+          });
+        });
+      });
+
+    document.addEventListener("click", () => {
+      document
+        .querySelectorAll(".custom-dropdown.open")
+        .forEach((d) => d.classList.remove("open"));
+    });
+  }
+
+  initCustomDropdowns();
+  document.addEventListener("astro:page-load", initCustomDropdowns);
+</script>

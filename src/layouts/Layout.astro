@@ -104,8 +104,6 @@ import { BASE_URL } from "@utils/constants";
       </header>
 
       <main>
-        <div class="spacer"></div>
-
         <slot />
       </main>
       <footer>
@@ -187,6 +185,7 @@ import { BASE_URL } from "@utils/constants";
     flex-direction: column;
     flex: 1;
     margin: 0;
+    padding: 0;
     min-height: 100vh;
     min-width: 100vw;
   }
@@ -214,8 +213,8 @@ import { BASE_URL } from "@utils/constants";
   header {
     position: relative;
     display: flex;
-    height: 3em;
-    padding-block: 1em;
+    padding-top: 0.6em;
+    padding-bottom: 1em;
   }
   header * {
     color: inherit !important;
@@ -227,43 +226,46 @@ import { BASE_URL } from "@utils/constants";
     position: absolute;
   }
   .logo h3 {
-    margin-block: auto;
     margin-left: 0.5em;
   }
   .logo img {
-    width: 4em;
-    height: auto;
+    width: 3.5em;
   }
 
   nav {
     display: flex;
     margin-left: auto;
     margin-right: auto;
-    gap: 8%;
+    gap: 3%;
   }
   nav a {
-    border: 0.3em outset lightgray;
+    border: 4px outset lightgray;
     padding: 0.5em;
     font-weight: bold;
-    box-shadow: 0.15em 0.15em 0 0 rgba(0, 0, 0, 1);
+    box-shadow: 2px 2px 0 0 rgba(0, 0, 0, 1);
+    transition:
+      box-shadow 100ms ease,
+      transform 100ms ease;
   }
   nav > a:hover {
-    box-shadow: 0.25em 0.25em 0 0 rgba(0, 0, 0, 1);
+    box-shadow: 4px 4px 0 0 rgba(0, 0, 0, 1);
+    transform: translate(-1px, -1px);
   }
   nav > a:active {
     border-style: inset;
     background: #dddddd;
-    box-shadow: 0.2em 0.2em 0 0 rgba(0, 0, 0, 1);
+    box-shadow: 1px 0px 0 0 rgba(0, 0, 0, 1);
+    transform: translate(1px, 1px);
   }
 
   footer {
-    font-size: 0.75em;
-    line-height: 1em;
+    font-size: 0.7em;
+    line-height: 0.8em;
   }
 
   .license {
     text-align: center;
-    line-height: 1.8em;
+    line-height: 1.6em;
   }
   .socials {
     display: flex;
@@ -338,15 +340,21 @@ import { BASE_URL } from "@utils/constants";
   .social {
     width: 88px;
     height: 31px;
-    box-shadow: 0.1em 0.1em 0 0 rgba(0, 0, 0, 1);
+    box-shadow: 2px 2px 0 0 rgba(0, 0, 0, 1);
     border: 2px solid var(--prim-fg);
     image-rendering: pixelated;
+    transition:
+      box-shadow 100ms ease,
+      transform 100ms ease;
   }
   .social:hover {
-    box-shadow: 0.2em 0.2em 0 0 rgba(0, 0, 0, 1);
+    box-shadow: 4px 4px 0 0 rgba(0, 0, 0, 1);
+
+    transform: translate(-1px, -1px);
   }
   .social:active {
-    box-shadow: 0.15em 0.15em 0 0 rgba(0, 0, 0, 1);
+    box-shadow: 0 0 0 0 rgba(0, 0, 0, 1);
+    transform: translate(1px, 1px);
   }
 
   @media (min-width: 600px) {
@@ -400,9 +408,6 @@ import { BASE_URL } from "@utils/constants";
       padding: 5%;
       padding-top: 1%;
       margin: 0;
-    }
-    footer {
-      margin-bottom: 5em;
     }
     .logo h3 {
       display: none;
