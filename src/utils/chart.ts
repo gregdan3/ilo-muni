@@ -1,6 +1,5 @@
 import { htmlLegendPlugin, crossHairPlugin } from "@utils/plugins";
 import { getChartStyles } from "@utils/ui.ts";
-import { FIELDS } from "@utils/constants.ts";
 import { truncateLabel } from "@utils/other.ts";
 import { parseInput, hasError } from "@utils/input";
 import { resolveQuery } from "@utils/sqlite";
