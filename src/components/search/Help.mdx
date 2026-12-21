@@ -9,34 +9,29 @@ import { Icon } from "astro-icon/components";
 
 This is **ilo Muni**, a graphing tool that shows you how
 [the Toki Pona constructed language](https://tokipona.net) is used by its
-community! The graph works a lot like
-[Google Ngrams](https://books.google.com/ngrams/), but with even more settings.
+community! It works like [Google Ngrams](https://books.google.com/ngrams/) but
+with way more settings. [See the help page](/help) for details, or explore
+random queries with <Icon name="mingcute:random-line" />.
 
-The following is a quick usage guide. For more detail,
-[see the help page.](/help) If you're unsure what to do, get a random query with
-this button: <Icon name="mingcute:random-line" />
-
-<h3 style="margin-bottom: 0; line-height: 0.5em;">Search</h3>
+Search for:
 
 - **1 to 6 word terms**: `toki pona`
 - **Multiple terms**: `soweli, waso`
 - **Sentence parts**: `toki_start, toki_full`
   - Sentence place: `start` `end` `inner` `full`
   - Sentence length: `short` `long`
-- **Top terms** with wildcards: `ona *, t*i p*a, mu*`
+- **Top terms** with wildcards: `ona *, to* po*, m*n`
 - **Add** and **subtract**: `ale + ali, toki - toki pona`
-- Combine these: `toki - toki_inner, taso *_start`
+- **Divide**: `(laso + loje + jelo) / 3`
+- Or any combination: `toki - toki_inner, taso *_start`
 
-<h3 style="margin-bottom: 0; line-height: 0.5em;">Options</h3>
+---
 
 - **Relative+Hits**: Each month, what percent of the language is this term?
 - **Hits**: Each month, how many times has this term appeared?
 - **Cumulative+Hits**: To date, how many times has this term appeared?
+- **Relative+Cumulative+Hits**: To date, what percent of the language is this
+  term?
+
 - **Authors**: How many authors used this term?
 - **Relative+Authors**: What percentage of authors used this term?
-
-<h3 style="margin-bottom: 0; line-height: 0.5em;">Buttons</h3>
-
-- <Icon name="mingcute:tool-line" />: Show advanced options
-- <Icon name="mingcute:copy-line" />: Copy the current URL
-- <Icon name="mingcute:random-line" />: Get a random sample search
