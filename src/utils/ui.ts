@@ -19,8 +19,9 @@ export function shouldDisableSmoothing(
 ) {
   if (!unit || !UNIT_TIMES[unit].smoothable) return false;
   const effective = getEffectiveFuncs(funcs);
-  return effective.some(
-    (f) => FUNCS[f as keyof typeof FUNCS]?.smoothable === true,
+  return effective.every(
+    // @ts-expect-error: smoothable doesn't exist on every config
+    (f) => FUNCS[f as keyof typeof FUNCS]?.smoothable !== false,
   );
 }
 
