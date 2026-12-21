@@ -27,12 +27,14 @@ export function shouldDisableSmoothing(
 
 export function areFuncsSums(funcs: Scale[] | undefined): boolean {
   const effective = getEffectiveFuncs(funcs);
+  // @ts-expect-error: sums doesn't exist on every config
   return effective.some((f) => FUNCS[f as keyof typeof FUNCS]?.sums === true);
 }
 
 export function areFuncsSmoothable(funcs: Scale[] | undefined): boolean {
   const effective = getEffectiveFuncs(funcs);
   return effective.every(
+    // @ts-expect-error: smoothable doesn't exist on every config
     (f) => FUNCS[f as keyof typeof FUNCS]?.smoothable !== false,
   );
 }
@@ -203,6 +205,7 @@ export function getChartStyles(params: Params) {
   const effectiveFuncs = getEffectiveFuncs(params.funcs);
   const funcs = effectiveFuncs.map((func) => FUNCS[func]);
 
+  // @ts-expect-error: axis is only defined for logarithmic
   const axis = funcs.some((func) => func.axis === "logarithmic")
     ? "logarithmic"
     : "linear";

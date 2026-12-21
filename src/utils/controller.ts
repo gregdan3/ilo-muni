@@ -86,6 +86,7 @@ const PARAM_BINDINGS: { [K in keyof Params]: ParamBinding<K> } = {
   smoother: {
     get: () => $.smootherDropdown.value as Smoother,
     set: (v) => {
+      // @ts-expect-error: how can this possibly be undefined
       $.smootherDropdown.value = v;
     },
   },
@@ -123,7 +124,8 @@ export function getPageParams(): Params {
   const res = {} as Params;
   for (const key in PARAM_BINDINGS) {
     const k = key as keyof Params;
-    res[k] = PARAM_BINDINGS[k].get() as any;
+    // @ts-expect-error: i just don't get the types going on here
+    res[k] = PARAM_BINDINGS[k].get();
   }
   return res;
 }
@@ -132,7 +134,8 @@ export function setPageParams(params: Partial<Params>) {
   for (const key in params) {
     const k = key as keyof Params;
     if (params[k] !== undefined && PARAM_BINDINGS[k]) {
-      PARAM_BINDINGS[k].set(params[k] as any);
+      // @ts-expect-error: ditto
+      PARAM_BINDINGS[k].set(params[k]);
     }
   }
 }
@@ -171,7 +174,9 @@ export function toggleAdvanced() {
 
     // exclusive options bounce back to their default
     PARAM_BINDINGS.field.set(defaultField as Field);
+    // @ts-expect-error: how can smoother be undefined
     PARAM_BINDINGS.smoother.set(defaultSmoother as Smoother);
+    // @ts-expect-error: ditto??
     PARAM_BINDINGS.smoothing.set(defaultSmoothing);
 
     controllerUpdated();

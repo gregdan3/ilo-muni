@@ -53,6 +53,7 @@ export class UsageChart {
       this.chart = new Chart(this.canvas, {
         type: "line",
         data: { datasets },
+        // @ts-expect-error: it's more specific than string but Too Bad
         options,
         plugins: [htmlLegendPlugin, crossHairPlugin],
       });
@@ -60,6 +61,7 @@ export class UsageChart {
     }
 
     this.chart.data.datasets = datasets;
+    // @ts-expect-error: ditto
     this.chart.options = options;
     this.chart.update();
 
@@ -180,7 +182,9 @@ export class UsageChart {
             if (styles.stacked) {
               return b.datasetIndex - a.datasetIndex;
             }
+            // @ts-expect-error: illegal
             const key = a.chart.config._config!.options.parsing.yAxisKey;
+            // @ts-expect-error: illegal
             return b.raw[key] - a.raw[key];
           },
           callbacks: {
@@ -189,10 +193,12 @@ export class UsageChart {
             footer: (items: TooltipItem<keyof ChartTypeRegistry>[]) => {
               if (!styles.stacked || items.length === 0) return "";
               const key: Field =
+                // @ts-expect-error: accessing _config is unintended but Too Bad
                 items[0].chart.config._config!.options.parsing.yAxisKey;
               // const field: string = FIELDS[key]["label"].toLowerCase();
               let sum = 0;
               for (const item of items) {
+                // @ts-expect-error: accessing raw is illegal but Too Bad
                 sum += item.raw[key] - epsilon;
               }
               const formattedSum = styles.tooltipFormatter(sum);
@@ -240,8 +246,10 @@ function formatLabel(
   format: FormatterFn,
   epsilon: number,
 ): string {
+  // @ts-expect-error: accessing _config is unintended but Too Bad
   const key: Field = ctx.chart.config._config!.options.parsing.yAxisKey;
   // const field: string = FIELDS[key]["label"].toLowerCase();
+  // @ts-expect-error: illegal
   const formattedData = format(ctx.raw[key] - epsilon);
   const truncLabel = truncateLabel(ctx.dataset.label!);
   // const label = `${truncLabel}: ${formattedData} ${field}`;

@@ -1,252 +1,252 @@
----
-interface Props {
-  csvFile: URL;
-  comment: boolean;
-}
-const { csvFile, comment } = Astro.props;
-
-import { readFileSync } from "node:fs";
-
-const csv = readFileSync(new URL(csvFile, import.meta.url), "utf8");
-const WORD_CATEGORIES = new Set([
-  "core",
-  "common",
-  "uncommon",
-  "obscure",
-  // "sandbox",
-  // "?",
-]);
-
-const TRACK_LEAST_USED = new Set(["core", "common", "uncommon"]);
-
-const LABELS = {
-  name: "Most-used name.",
-  clipping: "Most-used clipping.",
-  acronym: "Most-used acronym.",
-};
-
-const OTHER = {
-  epiku: "Most-used uncommon word that is not a synonym.",
-  wa: "Potentially over-counted.",
-  monsi: "Few opportunities for use.",
-  to: "Likely under-counted due to removal of 'to', 'too' in English.",
-  nu: "Common typo of 'ni', transliteration of 'new', and name.",
-  lu: "Likely over-counted.",
-  we: "Depsite appearances, this seems to be correct.",
-  pa: "Likely over-counted.",
-  ki: "Known to be over-counted due to 'to ki po na' and similar.",
-  po: "Known to be over-counted due to 'to ki po na' and similar.",
-  ka: "Known to be over-counted due to 'ka' in tuki tiki.",
-  san: "Known to be overcounted due to 'san' in jan Kekan San",
-  son: "Potentially over-counted due to 'soon' or as a typo of sona.",
-  lo: "Common typo of 'li' and 'lon'.",
-  tempo: "Common typo of 'tenpo' due to autocorrect.",
-  one: "Common typo of 'ona' due to autocorrect.",
-  lonsi: "Almost all usage attributed to less than 10 authors.",
-  juna: "Almost all usage attributed to less than 10 authors.",
-};
-
-const FRACTIONAL_MARKERS = [2, 3, 4, 5, 10, 20, 25, 30, 40, 50];
-
-const seenFractionalMarkers = new Set();
-
-const lines = csv.trim().split("\n").slice(1);
-
-const lastCategoryIndex = new Map(
-  lines.map((line, i) => [line.split(",")[2], i]),
-);
-
-const seenCategories = new Set();
-
-const rows = lines.map((line, i) => {
-  const [rank, word, category, hits, percent, cumulative_percent] =
-    line.split(",");
-
-  const comments = [];
-
-  if (!seenCategories.has(category)) {
-    seenCategories.add(category);
-
-    if (WORD_CATEGORIES.has(category)) {
-      comments.push(`Most-used ${category} word.`);
-    } else if (LABELS[category]) {
-      comments.push(LABELS[category]);
-    }
-  }
-
-  if (TRACK_LEAST_USED.has(category) && i === lastCategoryIndex.get(category)) {
-    comments.push(`Least used ${category} word.`);
-  }
-
-  for (const n of FRACTIONAL_MARKERS) {
-    const threshold = 100 * ((n - 1) / n);
-    const key = n;
-
-    if (
-      !seenFractionalMarkers.has(key) &&
-      Number(cumulative_percent) > threshold
-    ) {
-      seenFractionalMarkers.add(key);
-      comments.push(`${n - 1} of every ${n} words are this or more common.`);
-    }
-  }
-
-  if (word in OTHER) {
-    comments.push(OTHER[word]);
-  }
-
-  return {
-    rank: Number(rank),
-    word,
-    category,
-    hits: Number(hits),
-    percent: Number(percent).toFixed(4),
-    cumulative_percent: Number(cumulative_percent).toFixed(4),
-    comment: comments.join(" "),
-  };
-});
-const categoryColors = {
-  core: "#e1b327",
-  common: "#d94f3c",
-  uncommon: "#b94782",
-  obscure: "#7800a9",
-  sandbox: "#616182",
-  name: "#98971a",
-  clipping: "#458588",
-  acronym: "#689d6a",
-  english: "#d3869b",
-  "tuki tiki": "#d3869b",
-  spanish: "#d3869b",
-  french: "#d3869b",
-  esperanto: "#d3869b",
-  "?": "#111111",
-};
----
-
-<div class="table-wrapper">
-  <table>
-    <thead>
-      <tr>
-        <th>Rank</th>
-        <th>Word</th>
-        <th>Category</th>
-        <th>Hits</th>
-        <th>%</th>
-        <th>Cumulative %</th>
-      </tr>
-    </thead>
-    <tbody>
-      {
-        rows
-          .filter((row, i, arr) => {
-            const cutoff = arr.findIndex(
-              (row) => Number(row.cumulative_percent) > 98,
-            );
-            return cutoff === -1 || i <= cutoff;
-          })
-          .map((row) => (
-            <tr>
-              <td>{row.rank}</td>
-              <td>
-                <span class="word">
-                  {row.word}
-                  {row.comment && (
-                    <span
-                      class="comment-marker"
-                      tabindex="0"
-                      aria-label={row.comment}
-                    >
-                      ★<span class="comment">{row.comment}</span>
-                    </span>
-                  )}
-                </span>
-              </td>
-              <td
-                class="category"
-                style={`--cat-color: ${
-                  categoryColors[row.category] ?? categoryColors["?"]
-                }`}
-              >
-                <span>{row.category}</span>
-              </td>
-              <td>{row.hits.toLocaleString()}</td>
-              <td>{row.percent}%</td>
-              <td>{row.cumulative_percent}%</td>
-            </tr>
-          ))
-      }
-    </tbody>
-  </table>
-</div>
-
-<style>
-  .table-wrapper {
-    overflow-x: auto;
-  }
-
-  table {
-    width: 90%;
-    border-collapse: collapse;
-    justify: center;
-    margin: 1rem;
-    margin-left: auto;
-    margin-right: auto;
-    background: #dddddd;
-  }
-
-  th,
-  td {
-    padding: 0.1rem 0.1rem;
-    padding-left: 0.25rem;
-    border: 1px solid var(--border, #666);
-  }
-
-  th {
-    padding: 0.2rem 0.2rem;
-    text-align: left;
-    text-weight: 900;
-    background: var(--sec-bg);
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-  }
-
-  .category {
-    background: color-mix(in srgb, var(--cat-color) 20%, transparent);
-    border-left: 4px solid var(--cat-color);
-    color: color-mix(in srgb, var(--cat-color) 50%, black);
-    font-weight: bold;
-  }
-
-  .word {
-    /* display: inline-flex; */
-    /* align-items: center; */
-    /* gap: 0.25rem; */
-  }
-
-  .comment-marker {
-    position: relative;
-    cursor: help;
-    user-select: none;
-  }
-
-  .comment {
-    position: absolute;
-    bottom: 125%;
-    transform: translate(-5%, 0%);
-    z-index: 100;
-
-    display: none;
-    white-space: nowrap;
-
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--block-mark);
-    background: var(--prim-bg);
-    border: 1px solid var(--prim-fg);
-  }
-
-  .comment-marker:hover .comment,
-  .comment-marker:focus .comment,
-  tr:hover .comment {
-    display: block;
-  }
-</style>
+<!-- --- -->
+<!-- interface Props { -->
+<!--   csvFile: URL; -->
+<!--   comment: boolean; -->
+<!-- } -->
+<!-- const { csvFile, comment } = Astro.props; -->
+<!---->
+<!-- import { readFileSync } from "node:fs"; -->
+<!---->
+<!-- const csv = readFileSync(new URL(csvFile, import.meta.url), "utf8"); -->
+<!-- const WORD_CATEGORIES = new Set([ -->
+<!--   "core", -->
+<!--   "common", -->
+<!--   "uncommon", -->
+<!--   "obscure", -->
+<!--   // "sandbox", -->
+<!--   // "?", -->
+<!-- ]); -->
+<!---->
+<!-- const TRACK_LEAST_USED = new Set(["core", "common", "uncommon"]); -->
+<!---->
+<!-- const LABELS = { -->
+<!--   name: "Most-used name.", -->
+<!--   clipping: "Most-used clipping.", -->
+<!--   acronym: "Most-used acronym.", -->
+<!-- }; -->
+<!---->
+<!-- const OTHER = { -->
+<!--   epiku: "Most-used uncommon word that is not a synonym.", -->
+<!--   wa: "Potentially over-counted.", -->
+<!--   monsi: "Few opportunities for use.", -->
+<!--   to: "Likely under-counted due to removal of 'to', 'too' in English.", -->
+<!--   nu: "Common typo of 'ni', transliteration of 'new', and name.", -->
+<!--   lu: "Likely over-counted.", -->
+<!--   we: "Depsite appearances, this seems to be correct.", -->
+<!--   pa: "Likely over-counted.", -->
+<!--   ki: "Known to be over-counted due to 'to ki po na' and similar.", -->
+<!--   po: "Known to be over-counted due to 'to ki po na' and similar.", -->
+<!--   ka: "Known to be over-counted due to 'ka' in tuki tiki.", -->
+<!--   san: "Known to be overcounted due to 'san' in jan Kekan San", -->
+<!--   son: "Potentially over-counted due to 'soon' or as a typo of sona.", -->
+<!--   lo: "Common typo of 'li' and 'lon'.", -->
+<!--   tempo: "Common typo of 'tenpo' due to autocorrect.", -->
+<!--   one: "Common typo of 'ona' due to autocorrect.", -->
+<!--   lonsi: "Almost all usage attributed to less than 10 authors.", -->
+<!--   juna: "Almost all usage attributed to less than 10 authors.", -->
+<!-- }; -->
+<!---->
+<!-- const FRACTIONAL_MARKERS = [2, 3, 4, 5, 10, 20, 25, 30, 40, 50]; -->
+<!---->
+<!-- const seenFractionalMarkers = new Set(); -->
+<!---->
+<!-- const lines = csv.trim().split("\n").slice(1); -->
+<!---->
+<!-- const lastCategoryIndex = new Map( -->
+<!--   lines.map((line, i) => [line.split(",")[2], i]), -->
+<!-- ); -->
+<!---->
+<!-- const seenCategories = new Set(); -->
+<!---->
+<!-- const rows = lines.map((line, i) => { -->
+<!--   const [rank, word, category, hits, percent, cumulative_percent] = -->
+<!--     line.split(","); -->
+<!---->
+<!--   const comments = []; -->
+<!---->
+<!--   if (!seenCategories.has(category)) { -->
+<!--     seenCategories.add(category); -->
+<!---->
+<!--     if (WORD_CATEGORIES.has(category)) { -->
+<!--       comments.push(`Most-used ${category} word.`); -->
+<!--     } else if (LABELS[category]) { -->
+<!--       comments.push(LABELS[category]); -->
+<!--     } -->
+<!--   } -->
+<!---->
+<!--   if (TRACK_LEAST_USED.has(category) && i === lastCategoryIndex.get(category)) { -->
+<!--     comments.push(`Least used ${category} word.`); -->
+<!--   } -->
+<!---->
+<!--   for (const n of FRACTIONAL_MARKERS) { -->
+<!--     const threshold = 100 * ((n - 1) / n); -->
+<!--     const key = n; -->
+<!---->
+<!--     if ( -->
+<!--       !seenFractionalMarkers.has(key) && -->
+<!--       Number(cumulative_percent) > threshold -->
+<!--     ) { -->
+<!--       seenFractionalMarkers.add(key); -->
+<!--       comments.push(`${n - 1} of every ${n} words are this or more common.`); -->
+<!--     } -->
+<!--   } -->
+<!---->
+<!--   if (word in OTHER) { -->
+<!--     comments.push(OTHER[word]); -->
+<!--   } -->
+<!---->
+<!--   return { -->
+<!--     rank: Number(rank), -->
+<!--     word, -->
+<!--     category, -->
+<!--     hits: Number(hits), -->
+<!--     percent: Number(percent).toFixed(4), -->
+<!--     cumulative_percent: Number(cumulative_percent).toFixed(4), -->
+<!--     comment: comments.join(" "), -->
+<!--   }; -->
+<!-- }); -->
+<!-- const categoryColors = { -->
+<!--   core: "#e1b327", -->
+<!--   common: "#d94f3c", -->
+<!--   uncommon: "#b94782", -->
+<!--   obscure: "#7800a9", -->
+<!--   sandbox: "#616182", -->
+<!--   name: "#98971a", -->
+<!--   clipping: "#458588", -->
+<!--   acronym: "#689d6a", -->
+<!--   english: "#d3869b", -->
+<!--   "tuki tiki": "#d3869b", -->
+<!--   spanish: "#d3869b", -->
+<!--   french: "#d3869b", -->
+<!--   esperanto: "#d3869b", -->
+<!--   "?": "#111111", -->
+<!-- }; -->
+<!-- --- -->
+<!---->
+<!-- <div class="table-wrapper"> -->
+<!--   <table> -->
+<!--     <thead> -->
+<!--       <tr> -->
+<!--         <th>Rank</th> -->
+<!--         <th>Word</th> -->
+<!--         <th>Category</th> -->
+<!--         <th>Hits</th> -->
+<!--         <th>%</th> -->
+<!--         <th>Cumulative %</th> -->
+<!--       </tr> -->
+<!--     </thead> -->
+<!--     <tbody> -->
+<!--       { -->
+<!--         rows -->
+<!--           .filter((row, i, arr) => { -->
+<!--             const cutoff = arr.findIndex( -->
+<!--               (row) => Number(row.cumulative_percent) > 98, -->
+<!--             ); -->
+<!--             return cutoff === -1 || i <= cutoff; -->
+<!--           }) -->
+<!--           .map((row) => ( -->
+<!--             <tr> -->
+<!--               <td>{row.rank}</td> -->
+<!--               <td> -->
+<!--                 <span class="word"> -->
+<!--                   {row.word} -->
+<!--                   {row.comment && ( -->
+<!--                     <span -->
+<!--                       class="comment-marker" -->
+<!--                       tabindex="0" -->
+<!--                       aria-label={row.comment} -->
+<!--                     > -->
+<!--                       ★<span class="comment">{row.comment}</span> -->
+<!--                     </span> -->
+<!--                   )} -->
+<!--                 </span> -->
+<!--               </td> -->
+<!--               <td -->
+<!--                 class="category" -->
+<!--                 style={`--cat-color: ${ -->
+<!--                   categoryColors[row.category] ?? categoryColors["?"] -->
+<!--                 }`} -->
+<!--               > -->
+<!--                 <span>{row.category}</span> -->
+<!--               </td> -->
+<!--               <td>{row.hits.toLocaleString()}</td> -->
+<!--               <td>{row.percent}%</td> -->
+<!--               <td>{row.cumulative_percent}%</td> -->
+<!--             </tr> -->
+<!--           )) -->
+<!--       } -->
+<!--     </tbody> -->
+<!--   </table> -->
+<!-- </div> -->
+<!---->
+<!-- <style> -->
+<!--   .table-wrapper { -->
+<!--     overflow-x: auto; -->
+<!--   } -->
+<!---->
+<!--   table { -->
+<!--     width: 90%; -->
+<!--     border-collapse: collapse; -->
+<!--     justify: center; -->
+<!--     margin: 1rem; -->
+<!--     margin-left: auto; -->
+<!--     margin-right: auto; -->
+<!--     background: #dddddd; -->
+<!--   } -->
+<!---->
+<!--   th, -->
+<!--   td { -->
+<!--     padding: 0.1rem 0.1rem; -->
+<!--     padding-left: 0.25rem; -->
+<!--     border: 1px solid var(--border, #666); -->
+<!--   } -->
+<!---->
+<!--   th { -->
+<!--     padding: 0.2rem 0.2rem; -->
+<!--     text-align: left; -->
+<!--     text-weight: 900; -->
+<!--     background: var(--sec-bg); -->
+<!--     text-decoration: underline; -->
+<!--     text-decoration-thickness: 2px; -->
+<!--   } -->
+<!---->
+<!--   .category { -->
+<!--     background: color-mix(in srgb, var(--cat-color) 20%, transparent); -->
+<!--     border-left: 4px solid var(--cat-color); -->
+<!--     color: color-mix(in srgb, var(--cat-color) 50%, black); -->
+<!--     font-weight: bold; -->
+<!--   } -->
+<!---->
+<!--   .word { -->
+<!--     /* display: inline-flex; */ -->
+<!--     /* align-items: center; */ -->
+<!--     /* gap: 0.25rem; */ -->
+<!--   } -->
+<!---->
+<!--   .comment-marker { -->
+<!--     position: relative; -->
+<!--     cursor: help; -->
+<!--     user-select: none; -->
+<!--   } -->
+<!---->
+<!--   .comment { -->
+<!--     position: absolute; -->
+<!--     bottom: 125%; -->
+<!--     transform: translate(-5%, 0%); -->
+<!--     z-index: 100; -->
+<!---->
+<!--     display: none; -->
+<!--     white-space: nowrap; -->
+<!---->
+<!--     padding: 0.25rem 0.5rem; -->
+<!--     border-radius: var(--block-mark); -->
+<!--     background: var(--prim-bg); -->
+<!--     border: 1px solid var(--prim-fg); -->
+<!--   } -->
+<!---->
+<!--   .comment-marker:hover .comment, -->
+<!--   .comment-marker:focus .comment, -->
+<!--   tr:hover .comment { -->
+<!--     display: block; -->
+<!--   } -->
+<!-- </style> -->

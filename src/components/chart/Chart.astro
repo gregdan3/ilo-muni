@@ -20,7 +20,7 @@ const {
 
 let params = {};
 if (localParams.query) {
-  params = { ...(defaults as Params), ...localParams };
+  params = { ...(defaults as unknown as Params), ...localParams };
 }
 ---
 

@@ -41,9 +41,9 @@ export const defaultSmoother = "gauss";
 export const defaultSmoothing = 2;
 export const defaultField = "hits";
 export const defaultUnit = "month";
-export const defaultStart = makeAugust(2016).getTime() / 1000;
-export const defaultEnd = LATEST_TIMESTAMP;
 export const defaultYear = 2016;
+export const defaultStart = makeAugust(defaultYear).getTime() / 1000;
+export const defaultEnd = LATEST_TIMESTAMP;
 export const defaultFuncs = ["rel"];
 export const defaultStyles = [];
 
