@@ -1,8 +1,4 @@
-import {
-  MAX_LABEL_LEN,
-  UCSUR_RE,
-  VALID_TIMESTAMPS,
-} from "@utils/constants";
+import { MAX_LABEL_LEN, UCSUR_RE, VALID_TIMESTAMPS } from "@utils/constants";
 
 export function randomElem<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -21,6 +17,21 @@ export function isValidTimestamp(timestamp: string | number | null): boolean {
     typeof timestamp === "number" ? timestamp : parseInt(timestamp, 10);
 
   return VALID_TIMESTAMPS.has(parsedTimestamp);
+}
+
+// NOTE: lightly duplicate with cleanQuery logic in input.ts
+export function anyNameCase(text: string): boolean {
+  return text.split(/\s+/).some((word) => {
+    if (!word) return false;
+
+    const firstChar = word[0];
+    const isFirstUpper =
+      firstChar === firstChar.toUpperCase() &&
+      firstChar !== firstChar.toLowerCase();
+    const restIsLower = word.slice(1) === word.slice(1).toLowerCase();
+
+    return isFirstUpper && restIsLower;
+  });
 }
 
 export function isUCSUR(s: string): boolean {

@@ -25,7 +25,7 @@ export function shouldDisableSmoothing(
   );
 }
 
-export function areFuncsSums(funcs: Scale[] | undefined): boolean {
+export function doFuncsSum(funcs: Scale[] | undefined): boolean {
   const effective = getEffectiveFuncs(funcs);
   // @ts-expect-error: sums doesn't exist on every config
   return effective.some((f) => FUNCS[f as keyof typeof FUNCS]?.sums === true);

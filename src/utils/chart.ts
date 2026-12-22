@@ -1,7 +1,7 @@
 import { htmlLegendPlugin, crossHairPlugin } from "@utils/plugins";
 import { getChartStyles } from "@utils/ui.ts";
 import { truncateLabel } from "@utils/other.ts";
-import { parseInput, hasError } from "@utils/input";
+import { parseInput, hasError, markDupeQueries } from "@utils/input";
 import { resolveQuery } from "@utils/sqlite";
 import type { FormatterFn, Field, Row, Query, Params } from "@utils/types";
 import type { Tick } from "chart.js";
@@ -34,6 +34,7 @@ export class UsageChart {
 
     const queries = await parseInput(params.query!);
     await Promise.all(queries.map((query) => resolveQuery(query, params)));
+    markDupeQueries(queries);
 
     const graphable = queries.filter((q) => !hasError(q));
     // don't update the page if there are no graphable queries

@@ -88,6 +88,7 @@ export interface Term {
   hasWildcard: boolean; // whether a single * exists in raw
   isConstant: boolean; // whether this term is a number
   constantValue?: number; // value of constant if provided
+  isTotals?: boolean; // whether this term is the TOTALS keyword
 
   errors: QueryError[];
   data: Row[];

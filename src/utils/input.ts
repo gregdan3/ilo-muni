@@ -1,4 +1,9 @@
-import { TERM_RE, TOKEN_DELIMS_RE, ATTRIBUTES } from "@utils/constants";
+import {
+  TERM_RE,
+  TOKEN_DELIMS_RE,
+  ATTRIBUTES,
+  TOTALS_KEYWORD,
+} from "@utils/constants";
 import { fetchTopTerms } from "@utils/sqlite";
 import type { Operator, Term, Query, Attribute } from "@utils/types";
 import { makeError } from "@utils/errors";
@@ -33,7 +38,7 @@ export function queryRepr(arg: Query | Term[]): string {
     .join(" ");
 }
 
-function markDupeQueries(queries: Query[]) {
+export function markDupeQueries(queries: Query[]) {
   const seen = new Set<string>();
   let error: QueryError;
   queries.map((query) => {
@@ -297,7 +302,9 @@ function buildTermFromTokens(
     processedTokens.push(token);
   }
 
-  const text = processedTokens.join(" ");
+  const rawText = processedTokens.join(" ");
+  const isTotals = rawText.toUpperCase() === TOTALS_KEYWORD;
+  const text = isTotals ? TOTALS_KEYWORD : rawText;
   const len = processedTokens.length as any;
   const repr = termRepr(text, attr);
   const attrId = ATTRIBUTES[attr];
@@ -314,6 +321,7 @@ function buildTermFromTokens(
     closeParens,
     hasWildcard,
     isConstant: false,
+    isTotals,
     errors,
     data: [],
   };
@@ -371,7 +379,7 @@ export async function parseInput(input: string): Promise<Query[]> {
     }
   }
 
-  markDupeQueries(expanded);
+  // markDupeQueries(expanded);
   return expanded;
 }
 

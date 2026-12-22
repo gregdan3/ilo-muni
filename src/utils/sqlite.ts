@@ -18,13 +18,14 @@ import type {
   AttributeId,
   Stringable,
 } from "@utils/types";
-import { hasError } from "@utils/input";
+import { anyNameCase } from "@utils/other";
+import { hasError, queryRepr } from "@utils/input";
 import { getScalingFunction } from "@utils/post_processing/scaling";
 import { smootherFunctions } from "@utils/post_processing/smoothing";
 import { consoleLogAsync } from "@utils/debug";
 import { makeError } from "@utils/errors";
 import { WILDCARD_QUERY } from "@utils/queries";
-import { areFuncsSmoothable, areFuncsSums } from "@utils/ui";
+import { areFuncsSmoothable, doFuncsSum } from "@utils/ui";
 
 let workerPromise: Promise<WorkerHttpvfs> | null = null;
 
@@ -162,7 +163,7 @@ function sumTerms(query: Query, params: Params) {
       if (tIdx > 0 && term.operator) {
         tokens.push(term.operator);
       } else if (tIdx === 0 && term.operator === "-") {
-        // Unary minus at start of query
+        // minus at start of query
         tokens.push(0);
         tokens.push("-");
       }
@@ -182,7 +183,7 @@ function sumTerms(query: Query, params: Params) {
     result.push({ day, hits: totalHits, authors: NaN, hpa: NaN });
   }
 
-  if (!areFuncsSums(params.funcs) && !FIELDS[params.field]?.sums) {
+  if (!doFuncsSum(params.funcs) && !FIELDS[params.field]?.sums) {
     query.errors.push(makeError("NoSetMath", {}));
   }
 
@@ -190,6 +191,11 @@ function sumTerms(query: Query, params: Params) {
 }
 
 async function resolveTerm(term: Term, params: Params) {
+  if (term.isTotals) {
+    term.data = await fetchTotals(term.len, term.attrId, params);
+    return;
+  }
+
   const totals = await fetchTotals(1, 0, params);
 
   if (term.isConstant) {
@@ -209,6 +215,26 @@ async function resolveTerm(term: Term, params: Params) {
     params.start,
     params.end,
   ]);
+
+  if (resp.length === 0 && anyNameCase(term.text)) {
+    const lowerText = term.text.toLowerCase();
+    term.errors.push(
+      makeError("CapitalizedFallback", {
+        term: term.repr,
+        fallback: lowerText,
+      }),
+    );
+    term.repr = term.repr.replace(term.text, lowerText);
+    term.text = lowerText;
+
+    resp = await queryDb(UNIT_TIMES[params.unit].dataQuery, [
+      lowerText,
+      term.attrId,
+      params.start,
+      params.end,
+    ]);
+  }
+
   if (resp.length === 0) {
     const error = makeError("NoResultsTerm", { term: term.repr });
     term.errors.push(error);
@@ -270,6 +296,9 @@ export async function resolveQuery(query: Query, params: Params) {
   });
   await Promise.all(termDataPromises);
 
+  // a few terms can get fallback searches, so rebuild query repr
+  query.repr = queryRepr(query);
+
   sumTerms(query, params);
 
   const totals = await fetchTotals(1, 0, params);
@@ -305,7 +334,7 @@ async function fetchTotals(
     day: localizeTimestamp(row.day),
     hits: row.hits,
     authors: row.authors,
-    hpa: row.hits,
+    hpa: row.authors ? row.hits / row.authors : 0,
   }));
   return result as Row[];
 }

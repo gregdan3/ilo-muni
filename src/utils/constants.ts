@@ -5,6 +5,7 @@ import type { Params } from "@utils/types";
 export const MAX_LABEL_LEN = 33;
 export const BASE_URL = "";
 export const DB_URL_PREFIX = `${BASE_URL}/db/tp.`;
+export const TOTALS_KEYWORD = "TOTALS";
 
 // these consts are just to build the important regexes
 const ucsurRanges = "\u{F1900}-\u{F1977}\u{F1978}-\u{F1988}\u{F19A0}-\u{F19A3}";

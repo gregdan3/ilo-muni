@@ -60,6 +60,10 @@ export const ERRORS: Record<string, QueryError> = {
     message: 'Token "${token}" is invalid',
     result: "error",
   },
+  CapitalizedFallback: {
+    message: 'No results for "${term}", trying "${fallback}"',
+    result: "warn",
+  },
   NoResultsTerm: {
     message: 'No results for term "${term}"',
     result: "warn",
